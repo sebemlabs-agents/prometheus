@@ -420,11 +420,16 @@ def get_access_token(forcar=False):
         # reescreve o arquivo) ou quando o Mercado Livre responder recusando.
         # Resposta invalida, falha ao gravar, rede ou processo morto no meio:
         # a marca fica, e a proxima execucao nao manda o refresh de novo.
-        # Sem conseguir marcar, nao renova.
+        # Sem conseguir marcar, nao renova. No app da turma a marca tem de
+        # estar CONFIRMADA no disco (sobreviver a queda de energia); no app
+        # proprio segue tolerante, como a trava. So esta gravacao precisa da
+        # garantia: se a do par novo se perder, volta o arquivo com a marca,
+        # e o pacote pede para conectar de novo — seguro.
         try:
             seguro.gravar_insistindo(TOKENS_FILE, json.dumps(
                 dict(t, renovacao_incerta=time.strftime("%Y-%m-%d %H:%M:%S")),
-                indent=2, ensure_ascii=False) + "\n")
+                indent=2, ensure_ascii=False) + "\n",
+                duravel=cfg.get("_origem") == "turma")
         except OSError:
             raise SemAutorizacao(
                 "Nao consegui gravar na pasta da conexao, entao nao renovei. "

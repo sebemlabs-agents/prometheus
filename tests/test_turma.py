@@ -943,7 +943,7 @@ def test_gravacao_protegida_sincroniza_a_pasta(tmp_path, monkeypatch):
     """Sem sincronizar a pasta depois do replace, uma queda de energia pode
     trazer de volta o tokens.json antigo, sem a marca de incerta."""
     vistos = []
-    monkeypatch.setattr(seguro, "_sincronizar_pasta", lambda p: vistos.append(Path(p)))
+    monkeypatch.setattr(seguro, "_sincronizar_pasta", lambda p, *a, **k: vistos.append(Path(p)) or True)
     seguro.gravar_protegido(tmp_path / "tokens.json", "{}")
     assert vistos == [tmp_path]
 
@@ -975,3 +975,46 @@ def test_trava_nao_deixa_outra_thread_entrar(tmp_path):
     assert resultado["em_uso_aqui"] is False
     with seguro.trava_exigida(arq, timeout=1):
         assert seguro.trava_em_uso(arq)
+
+
+# ============================== revisao Cypher, rodada 3 (Codex, 01/12)
+
+def _pasta_sem_fsync(monkeypatch):
+    def falha(pasta, exigir=False):
+        if exigir:
+            raise OSError("fsync da pasta recusado")
+        return False
+    monkeypatch.setattr(seguro, "_sincronizar_pasta", falha)
+
+
+def test_turma_sem_confirmar_a_marca_no_disco_nao_renova(pasta_limpa, monkeypatch):
+    _credenciais(pasta_limpa)
+    _turma_gravada(pasta_limpa)
+    _tokens(pasta_limpa, app_id="1234567890")
+    _pasta_sem_fsync(monkeypatch)
+    monkeypatch.setattr(meli, "post_form", lambda *a, **k: pytest.fail(
+        "renovou a turma sem a marca confirmada no disco"))
+    with pytest.raises(meli.SemAutorizacao):
+        meli.get_access_token()
+
+
+def test_app_proprio_sem_fsync_de_pasta_segue_como_antes(pasta_limpa, monkeypatch):
+    _credenciais(pasta_limpa, "999", "segredo-proprio")
+    _tokens(pasta_limpa, app_id="999")
+    _pasta_sem_fsync(monkeypatch)
+    monkeypatch.setattr(meli, "post_form", lambda url, dados: _par_novo())
+    assert meli.get_access_token() == "AT-novo"
+
+
+def test_no_windows_a_troca_e_gravada_direto_no_disco(tmp_path, monkeypatch):
+    vistos = []
+
+    def mover(origem, destino):
+        vistos.append(Path(destino).name)
+        os.replace(origem, destino)
+
+    monkeypatch.setattr(seguro, "_WINDOWS", True)
+    monkeypatch.setattr(seguro, "_mover_windows", mover)
+    seguro.gravar_protegido(tmp_path / "tokens.json", "{}", duravel=True)
+    assert vistos == ["tokens.json"]
+    assert seguro.MOVER_SUBSTITUINDO_DIRETO_NO_DISCO == 0x1 | 0x8

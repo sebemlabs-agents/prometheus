@@ -233,3 +233,12 @@ Resposta integral fora do repositório (scratchpad da sessão). O que muda no de
   `trava_em_uso` responde pela thread que pergunta.
 - **Decisão única na troca de chave da turma:** grava a nova e pede para conectar de novo.
 
+
+### Rodada 3 do Codex (01/12) — BLOQUEIA → corrigido
+
+- **A marca gravada antes do POST tem de estar confirmada no disco no app da turma**
+  (`gravar_protegido(..., duravel=True)`): fsync da pasta no POSIX, `MoveFileExW` com
+  write-through no Windows. Sem confirmar, não renova. No app próprio segue tolerante, como a
+  trava (mesma regra da decisão 3 do Marvin).
+- Só essa gravação precisa da garantia: se a gravação do par novo se perder numa queda, volta o
+  arquivo com a marca e o pacote pede para conectar de novo — seguro, só custa reconectar.

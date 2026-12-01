@@ -87,31 +87,59 @@ def fechado(arquivo):
         return False
 
 
-def _sincronizar_pasta(pasta):
-    """Leva ao disco a TROCA de nome feita pelo os.replace.
+_WINDOWS = os.name == "nt"
+# MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH: a funcao so volta depois
+# que a troca de nome foi para o disco.
+MOVER_SUBSTITUINDO_DIRETO_NO_DISCO = 0x1 | 0x8
+
+
+def _mover_windows(origem, destino):
+    import ctypes
+    from ctypes import wintypes
+    mover = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
+    mover.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD)
+    mover.restype = wintypes.BOOL
+    if not mover(str(origem), str(destino), MOVER_SUBSTITUINDO_DIRETO_NO_DISCO):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _sincronizar_pasta(pasta, exigir=False):
+    """Leva ao disco a TROCA de nome feita pelo os.replace (POSIX).
 
     O fsync do temporario garante o conteudo, nao a entrada da pasta: numa
     queda de energia logo depois, o sistema pode voltar com o arquivo antigo
-    (sem a marca de incerta, ou com um refresh ja consumido). No Windows nao
-    ha como abrir pasta para fsync; a troca de nome do NTFS e registrada no
-    diario do proprio sistema de arquivos. Sistema que nao aceita fsync de
-    pasta segue: o conteudo ja foi para o disco, e recusar quebraria quem hoje
-    funciona."""
-    if os.name == "nt":
-        return
+    (sem a marca de incerta). Devolve True quando confirmou. Sem confirmar:
+    com `exigir`, levanta OSError; sem, devolve False e segue — o conteudo ja
+    foi para o disco, e recusar quebraria quem hoje funciona."""
     try:
         fd = os.open(str(pasta), os.O_RDONLY)
     except OSError:
-        return
+        if exigir:
+            raise
+        return False
     try:
         os.fsync(fd)
+        return True
     except OSError:
-        pass
+        if exigir:
+            raise
+        return False
     finally:
         os.close(fd)
 
 
-def gravar_protegido(destino, conteudo):
+def _trocar(tmp, destino, duravel):
+    if _WINDOWS:
+        if duravel:
+            _mover_windows(tmp, destino)
+        else:
+            os.replace(tmp, str(destino))
+        return
+    os.replace(tmp, str(destino))
+    _sincronizar_pasta(destino.parent, exigir=duravel)
+
+
+def gravar_protegido(destino, conteudo, duravel=False):
     """Grava arquivo de segredo ja restrito ao dono, sem janela de exposicao.
 
     Escreve num temporario na MESMA pasta — para a substituicao ser atomica —
@@ -122,7 +150,11 @@ def gravar_protegido(destino, conteudo):
     Devolve {"protegido": bool, "motivo": str|None}. Nao recusa gravar quando
     nao consegue confirmar a restricao: no Windows a permissao e controlada por
     outro mecanismo, que este pacote ainda nao le, e recusar deixaria todo
-    usuario de Windows sem conexao. Quem chama avisa a pessoa."""
+    usuario de Windows sem conexao. Quem chama avisa a pessoa.
+
+    `duravel=True`: so volta com a troca de nome confirmada no disco (fsync da
+    pasta no POSIX, MoveFileEx com write-through no Windows); sem confirmar,
+    levanta OSError e o destino pode ter ficado como antes ou como novo."""
     destino = Path(destino)
     dados = conteudo.encode("utf-8") if isinstance(conteudo, str) else conteudo
     fd, tmp = tempfile.mkstemp(dir=str(destino.parent), prefix=".tmp-")
@@ -135,8 +167,7 @@ def gravar_protegido(destino, conteudo):
             # antigo no disco — e ele ja foi consumido.
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, str(destino))
-        _sincronizar_pasta(destino.parent)
+        _trocar(tmp, destino, duravel)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -448,7 +479,7 @@ def pode_gravar(destino):
             pass
 
 
-def gravar_insistindo(destino, conteudo, tentativas=3, espera=0.2):
+def gravar_insistindo(destino, conteudo, tentativas=3, espera=0.2, duravel=False):
     """`gravar_protegido` com algumas tentativas.
 
     Recebido um par valido do provedor, insistir na GRAVACAO e correto: o par ja
@@ -457,6 +488,8 @@ def gravar_insistindo(destino, conteudo, tentativas=3, espera=0.2):
     ultima = None
     for n in range(max(1, tentativas)):
         try:
+            if duravel:
+                return gravar_protegido(destino, conteudo, duravel=True)
             return gravar_protegido(destino, conteudo)
         except OSError as e:
             ultima = e
