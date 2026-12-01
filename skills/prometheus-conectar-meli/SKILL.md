@@ -1,6 +1,6 @@
 ---
 name: prometheus-conectar-meli
-description: "Conecta a conta do Mercado Livre do usuário em somente leitura, na pasta dele, e deixa o pacote Elo pronto para usar. Conduz o pedido do aplicativo no DevCenter, a autorização OAuth sem expor segredo no chat, a confirmação da conta e o primeiro painel. Use sempre que o usuário pedir para conectar, reconectar, instalar ou configurar o Mercado Livre, o pacote Elo ou qualquer skill prometheus-*, ou quando outra skill do pacote falhar por falta de conexão — mesmo que ele não diga \"conectar\". Use também quando ele relatar QUALQUER erro, travamento ou dúvida sobre o pacote, em qualquer momento depois da instalação: \"deu erro\", \"não funciona\", \"parou\", \"python não encontrado\", \"invalid_grant\", \"a pasta foi recusada\", \"o painel não abre\", \"perdi o acesso\", \"o ML aprovou o app\". Use também quando ele perguntar se está atualizado, por que uma correção não chegou, ou como ligar a atualização automática do pacote. A tabela de sintomas reais está em references/problemas.md."
+description: "Conecta a conta do Mercado Livre do usuário em somente leitura, na pasta dele, e deixa o pacote Elo pronto para usar. Conduz o pedido do aplicativo no DevCenter, a autorização OAuth sem expor segredo no chat, a confirmação da conta e o primeiro painel. Use sempre que o usuário pedir para conectar, reconectar, instalar ou configurar o Mercado Livre, o pacote Elo ou qualquer skill prometheus-*, ou quando outra skill do pacote falhar por falta de conexão — mesmo que ele não diga \"conectar\". Use também quando ele relatar QUALQUER erro, travamento ou dúvida sobre o pacote, em qualquer momento depois da instalação: \"deu erro\", \"não funciona\", \"parou\", \"python não encontrado\", \"invalid_grant\", \"a pasta foi recusada\", \"o painel não abre\", \"perdi o acesso\", \"o ML aprovou o app\", \"aplicação demo da imersão\". Use também quando ele perguntar se está atualizado, por que uma correção não chegou, ou como ligar a atualização automática do pacote. A tabela de sintomas reais está em references/problemas.md."
 ---
 
 # Conectar o Mercado Livre — pacote Elo
@@ -275,6 +275,10 @@ pergunte se já tem aplicação no DevCenter.
   página, não por um link de formulário direto, que pode mudar. Enviar não garante aprovação. Faça o pedido **no mesmo dia** e deixe pasta e `credenciais.txt` prontos enquanto
   espera. Ele faz os cliques, você explica. Na função do formulário, **Manage sales** é o foco
   da imersão (detalhe e o que dizer sobre outras no `devcenter.md`).
+- **Está numa turma da imersão, sem aplicação ainda, e tem o código da aplicação demo:** dá
+  para conectar hoje pela **aplicação demo da imersão**, emprestada por poucos dias, com uma
+  conta só, enquanto o pedido dele anda. Siga `references/app-da-turma.md` (pule as etapas 3 e 4)
+  e **mande o pedido da aplicação própria no mesmo dia**. Sem código, não existe aplicação demo.
 - **Já tem** (porque integra ERP, por exemplo): vá na seção "Reaproveitar uma aplicação que já
   existe" do mesmo arquivo. A regra é **adicionar** a URL de retorno e as permissões, nunca
   substituir — trocar a URL de um aplicativo em produção derruba a integração do ERP dele.
@@ -359,12 +363,13 @@ permanente, e ele constrói tudo igual. Depois resolve a aplicação com calma.
 
 Nunca apresente dado de demonstração como se fosse da conta dele.
 
-**Pedido feito e ainda em análise (até 10 dias) não é este caso:** não há modo demonstração
-nem aplicação emprestada. A pessoa para ali e retoma quando a aplicação aparecer ou a criação for liberada (`devcenter.md`,
-passo 5 do formulário).
+**Pedido feito e ainda em análise (até 10 dias) não é este caso:** não há modo demonstração.
+Se ele está numa turma da imersão e tem o código da aplicação demo, conecta pela aplicação demo
+(`references/app-da-turma.md`) enquanto espera. Sem código, para ali e retoma quando a aplicação
+aparecer ou a criação for liberada (`devcenter.md`, passo 5 do formulário).
 
 **Pedido recusado pelo Mercado Livre também não é este caso:** não há modo demonstração nem
-aplicação emprestada. Pare a conexão ali e oriente (`devcenter.md`, "Se o pedido foi recusado").
+aplicação demo (contornar a recusa com aplicação emprestada põe a turma inteira em risco). Pare a conexão ali e oriente (`devcenter.md`, "Se o pedido foi recusado").
 Isso vale mesmo que também caiba outro caso da lista acima.
 
 ### 8. Deixar o pacote se atualizar sozinho
@@ -445,3 +450,5 @@ offline. Sem isso ela vai ter que refazer a autorização a cada poucas horas, e
 | "atualiza o painel" | `python3 painel.py` |
 | "reconectar", erro 401 ou 403, `invalid_grant` | etapa 5 de novo (e a 4, se o Secret mudou) |
 | "quero ver um dado cru da API" | `python3 meli.py get /algum/path` |
+| "quero conectar minha conta com a aplicação demo da imersão", "tenho o código da demo", "não consegui criar a aplicação" (na imersão) | `references/app-da-turma.md` |
+| "minha aplicação saiu", "o Mercado Livre aprovou", "meu app foi aprovado", "recebi o e-mail de aprovação" (vindo da aplicação demo) | `references/app-da-turma.md`, "Quando a aplicação própria sair" |

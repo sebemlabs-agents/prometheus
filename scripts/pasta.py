@@ -55,6 +55,7 @@ ARQUIVOS_SENSIVEIS = (
     "tokens-olist.json",
     "ABRIR_OLIST.txt",
     "RETORNO_OLIST.txt",
+    "turma.json",
 )
 
 # Conjunto FECHADO de motivos. O relato nunca carrega texto de excecao nem
@@ -87,6 +88,26 @@ OUTROS_IGNORADOS = (
 
 GITIGNORE = "".join(
     "%s\n" % n for n in tuple(ARQUIVOS_SENSIVEIS) + OUTROS_IGNORADOS)
+
+
+def garantir_no_gitignore(caminho, nomes=ARQUIVOS_SENSIVEIS):
+    """Acrescenta ao .gitignore da pasta os nomes que faltam, sem tirar nada.
+
+    O .gitignore so era gerado quando nao existia. Quem veio de uma versao
+    anterior ficava com a lista velha, e um arquivo sensivel novo (turma.json)
+    ia para o commit de quem versionasse a pasta. Devolve os nomes acrescentados."""
+    gi = Path(caminho) / ".gitignore"
+    if not gi.exists():
+        gi.write_text(GITIGNORE, encoding="utf-8")
+        return list(nomes)
+    texto = gi.read_text(encoding="utf-8")
+    presentes = {l.strip() for l in texto.splitlines()}
+    faltam = [n for n in nomes if n not in presentes]
+    if faltam:
+        if texto and not texto.endswith("\n"):
+            texto += "\n"
+        gi.write_text(texto + "".join("%s\n" % n for n in faltam), encoding="utf-8")
+    return faltam
 
 CREDENCIAIS_EXEMPLO = """# Credenciais da SUA aplicacao do Mercado Livre
 # (developers.mercadolivre.com.br/devcenter -> Minhas aplicacoes)
@@ -268,6 +289,8 @@ def preparar(caminho=None, nome=None):
     if not gi.exists():
         gi.write_text(GITIGNORE, encoding="utf-8")
         criados.append(gi.name)
+    else:
+        garantir_no_gitignore(pasta)
 
     protegidos = []
     nao_protegidos = []

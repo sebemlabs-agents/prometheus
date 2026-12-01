@@ -31,7 +31,9 @@ import sys
 import urllib.parse
 from pathlib import Path
 
+import meli
 import pasta as pasta_mod
+import seguro
 from meli import (BASE, CredenciaisIncompletas, ErroDaAPI, carregar_env,
                   trocar_code_por_token)
 
@@ -77,13 +79,19 @@ def gerar_url(site="MLB"):
     state = secrets.token_urlsafe(16)
     verifier = b64url(secrets.token_bytes(32))
     challenge = b64url(hashlib.sha256(verifier.encode("ascii")).digest())
-    STATE_FILE.write_text(
-        json.dumps({"state": state, "code_verifier": verifier}), encoding="utf-8"
-    )
-    try:
-        os.chmod(STATE_FILE, 0o600)
-    except OSError:
-        pass
+    # App ID e URL de retorno entram na sessao: a troca do code confere que
+    # continuam os mesmos. Trocar de aplicacao entre o link e a volta faria o
+    # code de um app ser trocado com a chave de outro [LST-18163].
+    # Fechado desde a abertura: o code_verifier e o que impede um code vazado
+    # de ser trocado por outra pessoa. Gravar e fechar depois deixava uma
+    # janela de leitura.
+    r = seguro.gravar_protegido(STATE_FILE, json.dumps(
+        {"state": state, "code_verifier": verifier,
+         "app_id": cfg["MELI_APP_ID"],
+         "redirect_uri": cfg["MELI_REDIRECT_URI"]}))
+    if r.get("protegido") is False:
+        print("aviso: nao deu para confirmar a restricao de leitura de %s."
+              % STATE_FILE.name, file=sys.stderr)
     params = {
         "response_type": "code",
         "client_id": cfg["MELI_APP_ID"],
@@ -93,14 +101,24 @@ def gerar_url(site="MLB"):
         "code_challenge_method": "S256",
     }
     base_auth = AUTH_POR_SITE.get(site.upper(), AUTH_POR_SITE["MLB"])
+    if cfg.get("_origem") == "turma":
+        # No app da turma o retorno e a pagina da Sebem Labs, que EXISTE: ela
+        # mostra o endereco com um botao de copiar.
+        depois = (
+            "Depois de autorizar, abre uma pagina da Sebem Labs escrita \"Deu certo\".\n"
+            "Clique em Copiar, cole no arquivo RETORNO.txt, nesta pasta, e salve.\n"
+        )
+    else:
+        depois = (
+            "Depois de autorizar, o navegador vai mostrar erro ao abrir a pagina de\n"
+            "retorno. Isso e esperado — o endereco nao existe de proposito, e o codigo\n"
+            "fica so na sua barra de endereco.\n\n"
+            "Copie a URL INTEIRA da barra e cole no arquivo RETORNO.txt, nesta pasta.\n"
+        )
     URL_FILE.write_text(
         "Copie a linha abaixo e cole no navegador, logado na conta ADMINISTRADORA\n"
         "do Mercado Livre (conta de operador ou colaborador nao consegue autorizar):\n\n"
-        + base_auth + "?" + urllib.parse.urlencode(params) + "\n\n"
-        "Depois de autorizar, o navegador vai mostrar erro ao abrir a pagina de\n"
-        "retorno. Isso e esperado — o endereco nao existe de proposito, e o codigo\n"
-        "fica so na sua barra de endereco.\n\n"
-        "Copie a URL INTEIRA da barra e cole no arquivo RETORNO.txt, nesta pasta.\n",
+        + base_auth + "?" + urllib.parse.urlencode(params) + "\n\n" + depois,
         encoding="utf-8",
     )
     return URL_FILE
@@ -146,6 +164,18 @@ def extrair_code(entrada):
     return code, sessao.get("code_verifier")
 
 
+def _conferir_sessao(sessao, cfg):
+    """O link foi gerado com este mesmo app e esta mesma URL de retorno?
+
+    Sessao sem app_id vem da 1.8.6: segue como antes."""
+    for campo, chave in (("app_id", "MELI_APP_ID"), ("redirect_uri", "MELI_REDIRECT_URI")):
+        if campo in sessao and str(sessao[campo]) != str(cfg[chave]):
+            raise RetornoInvalido(
+                "A aplicacao mudou depois de gerar o link (por exemplo, trocou do "
+                "aplicacao demo para a sua). Gere o link de novo: python3 autorizar.py"
+            )
+
+
 def concluir(arquivo=RETORNO_PADRAO):
     """Troca o code pelo acesso e limpa os arquivos temporarios."""
     alvo = Path(arquivo)
@@ -161,7 +191,15 @@ def concluir(arquivo=RETORNO_PADRAO):
     # ficar parado no disco, deu certo ou nao.
     try:
         code, verifier = extrair_code(entrada)
-        return trocar_code_por_token(code, verifier), esvaziar(alvo)
+        sessao = ler_sessao()
+        # A troca grava o tokens.json: roda sob a mesma trava da renovacao,
+        # para nao cruzar com uma rotina renovando na mesma pasta.
+        with meli.trava_da_conexao():
+            cfg = carregar_env()
+            meli.exigir_trava_real(cfg)
+            _conferir_sessao(sessao, cfg)
+            t = trocar_code_por_token(code, verifier, cfg)
+        return t, esvaziar(alvo)
     finally:
         esvaziar(STATE_FILE)
         esvaziar(URL_FILE)
@@ -173,11 +211,17 @@ def _main():
     if not args or args[0] == "--site":
         site = args[1] if len(args) > 1 else "MLB"
         arq = gerar_url(site)
+        da_turma = meli.origem_da_aplicacao()["origem"] == "turma"
         print("OK — URL de autorizacao gravada em %s (conteudo nao mostrado aqui)." % arq.name)
+        if da_turma:
+            print("  aplicacao: demo da imersao (temporaria)")
         print("\nProximos passos:")
         print("  1. abra %s e copie a URL" % arq.name)
         print("  2. cole no navegador logado na conta ADMINISTRADORA e autorize")
-        print("  3. copie a URL inteira que o navegador mostrar (vai dar erro, e esperado)")
+        if da_turma:
+            print("  3. na pagina \"Deu certo\" da Sebem Labs, clique em Copiar")
+        else:
+            print("  3. copie a URL inteira que o navegador mostrar (vai dar erro, e esperado)")
         print("  4. cole em %s, salve" % RETORNO_PADRAO)
         print("  5. rode: python3 autorizar.py --arquivo %s" % RETORNO_PADRAO)
         return 0
@@ -214,5 +258,5 @@ if __name__ == "__main__":
     try:
         sys.exit(_main())
     except (pasta_mod.PastaSincronizada, CredenciaisIncompletas, RetornoInvalido,
-            ErroDaAPI) as e:
+            ErroDaAPI, seguro.TravaOcupada, seguro.TravaIndisponivel) as e:
         sys.exit("PARADO: %s" % e)

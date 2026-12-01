@@ -7,6 +7,8 @@ tente adivinhar — errar o diagnóstico custa mais que admitir.
 |---|---|---|
 | `python3 pasta.py` para dizendo que a pasta sincroniza | a pasta está dentro de Dropbox, iCloud, Google Drive ou OneDrive | **não contorne.** Peça uma pasta fora do serviço de sincronização e comece ali. O token não pode ir para a nuvem sem o usuário saber |
 | A mensagem diz explicitamente que o domínio não é permitido | `api.mercadolibre.com` não está nos domínios permitidos do Claude | Configurações → Capabilities → domínios permitidos. Em conta de empresa, só o administrador libera. Teste: o mesmo da etapa 2 da skill (uma linha de Python) — `curl` e `grep` não existem no Windows por padrão. **Qualquer `ok` serve, inclusive `ok 403`.** Falhou de outro jeito, veja a tabela de sinais da etapa 2 antes de concluir qualquer coisa |
+| Qualquer mensagem que fale em **aplicação demo** (ou `aplicacao demo`), `turma.json` ou `turma.py` | caminho temporário da imersão | tabela "Mensagens e o que fazer" em `app-da-turma.md` |
+| `A conexao desta pasta foi feita com outra aplicacao` | trocou de aplicação depois de conectar | `python3 autorizar.py` e a etapa 5 de novo. Nada foi enviado ao Mercado Livre |
 | `Faltam valores em credenciais.txt` | arquivo não preenchido ou não salvo | `python3 meli.py check` mostra o que está vazio sem revelar valor. Peça para abrir, preencher e salvar |
 | Erro de autorização citando `redirect_uri` | endereço diferente do cadastrado | a linha `MELI_REDIRECT_URI` precisa ser idêntica à do DevCenter, caractere por caractere |
 | `O state nao confere` | a URL colada é de outra tentativa | rode `python3 autorizar.py` de novo e use a URL nova |

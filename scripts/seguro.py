@@ -87,7 +87,59 @@ def fechado(arquivo):
         return False
 
 
-def gravar_protegido(destino, conteudo):
+_WINDOWS = os.name == "nt"
+# MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH: a funcao so volta depois
+# que a troca de nome foi para o disco.
+MOVER_SUBSTITUINDO_DIRETO_NO_DISCO = 0x1 | 0x8
+
+
+def _mover_windows(origem, destino):
+    import ctypes
+    from ctypes import wintypes
+    mover = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
+    mover.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD)
+    mover.restype = wintypes.BOOL
+    if not mover(str(origem), str(destino), MOVER_SUBSTITUINDO_DIRETO_NO_DISCO):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
+def _sincronizar_pasta(pasta, exigir=False):
+    """Leva ao disco a TROCA de nome feita pelo os.replace (POSIX).
+
+    O fsync do temporario garante o conteudo, nao a entrada da pasta: numa
+    queda de energia logo depois, o sistema pode voltar com o arquivo antigo
+    (sem a marca de incerta). Devolve True quando confirmou. Sem confirmar:
+    com `exigir`, levanta OSError; sem, devolve False e segue — o conteudo ja
+    foi para o disco, e recusar quebraria quem hoje funciona."""
+    try:
+        fd = os.open(str(pasta), os.O_RDONLY)
+    except OSError:
+        if exigir:
+            raise
+        return False
+    try:
+        os.fsync(fd)
+        return True
+    except OSError:
+        if exigir:
+            raise
+        return False
+    finally:
+        os.close(fd)
+
+
+def _trocar(tmp, destino, duravel):
+    if _WINDOWS:
+        if duravel:
+            _mover_windows(tmp, destino)
+        else:
+            os.replace(tmp, str(destino))
+        return
+    os.replace(tmp, str(destino))
+    _sincronizar_pasta(destino.parent, exigir=duravel)
+
+
+def gravar_protegido(destino, conteudo, duravel=False):
     """Grava arquivo de segredo ja restrito ao dono, sem janela de exposicao.
 
     Escreve num temporario na MESMA pasta — para a substituicao ser atomica —
@@ -98,7 +150,11 @@ def gravar_protegido(destino, conteudo):
     Devolve {"protegido": bool, "motivo": str|None}. Nao recusa gravar quando
     nao consegue confirmar a restricao: no Windows a permissao e controlada por
     outro mecanismo, que este pacote ainda nao le, e recusar deixaria todo
-    usuario de Windows sem conexao. Quem chama avisa a pessoa."""
+    usuario de Windows sem conexao. Quem chama avisa a pessoa.
+
+    `duravel=True`: so volta com a troca de nome confirmada no disco (fsync da
+    pasta no POSIX, MoveFileEx com write-through no Windows); sem confirmar,
+    levanta OSError e o destino pode ter ficado como antes ou como novo."""
     destino = Path(destino)
     dados = conteudo.encode("utf-8") if isinstance(conteudo, str) else conteudo
     fd, tmp = tempfile.mkstemp(dir=str(destino.parent), prefix=".tmp-")
@@ -111,7 +167,7 @@ def gravar_protegido(destino, conteudo):
             # antigo no disco — e ele ja foi consumido.
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, str(destino))
+        _trocar(tmp, destino, duravel)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -204,6 +260,20 @@ class TravaOcupada(RuntimeError):
     """Outra execucao esta renovando a credencial nesta pasta."""
 
 
+class TravaIndisponivel(RuntimeError):
+    """Esta pasta nao deixa travar, e quem chamou exige a trava.
+
+    Usada no app da turma [LST-18163]: ali o pacote PARA em vez de seguir sem
+    trava (decisao do Marvin, 01/12). No app proprio continua seguindo e
+    avisando, como desde a 1.8.6."""
+
+    def __init__(self, motivo):
+        super().__init__(
+            "Nao deu para usar a trava de renovacao nesta pasta (%s). Com a "
+            "aplicacao demo o pacote nao segue sem ela. Mova a pasta para Documentos, "
+            "fora de pasta de rede ou de nuvem, e rode de novo." % motivo)
+
+
 # "ocupado" e "este sistema nao sabe travar" chegam os dois como OSError, e
 # confundir os dois tem consequencia grave nas duas direcoes: tratar
 # nao-suportado como ocupado faz a renovacao esperar e FALHAR em pasta de rede
@@ -232,6 +302,7 @@ def _avisar_sem_trava(alvo, motivo):
 
 
 _abertas = {}
+_internas = {}
 _guarda = threading.Lock()
 
 
@@ -244,7 +315,8 @@ def caminho_da_trava(credencial):
 def trava_em_uso(credencial):
     """Diz se ESTE processo esta dentro da trava. Para testes e diagnostico."""
     with _guarda:
-        return str(caminho_da_trava(credencial).resolve()) in _abertas
+        estado = _abertas.get(str(caminho_da_trava(credencial).resolve()))
+        return estado is not None and estado[2] == threading.get_ident()
 
 
 def _tentar_travar(fd):
@@ -267,16 +339,37 @@ def _destravar(fd):
 
 
 @contextlib.contextmanager
-def _trava_real(credencial, timeout=30):
+def _trava_real(credencial, timeout=30, exigir=False):
     alvo = caminho_da_trava(credencial)
     alvo.parent.mkdir(parents=True, exist_ok=True)
     chave = str(alvo.resolve())
 
+    # Entre threads do mesmo processo: RLock por credencial. O flock e por
+    # processo; sem isto uma segunda thread entraria como se fosse reentrada
+    # e mandaria o mesmo refresh de uso unico.
+    with _guarda:
+        interna = _internas.setdefault(chave, threading.RLock())
+    if not interna.acquire(timeout=max(0, timeout)):
+        raise TravaOcupada(
+            "Outra execucao esta renovando a credencial nesta pasta. "
+            "Espere ela terminar e rode de novo — nao rode duas ao "
+            "mesmo tempo na mesma pasta."
+        )
+    try:
+        with _trava_do_processo(alvo, chave, timeout, exigir):
+            yield
+    finally:
+        interna.release()
+
+
+@contextlib.contextmanager
+def _trava_do_processo(alvo, chave, timeout, exigir):
     with _guarda:
         estado = _abertas.get(chave)
         if estado is not None:
             # Reentrante: `renovar()` e o caminho forcado passam pela mesma
-            # trava. Sem isto o processo travaria a si mesmo.
+            # trava. Sem isto o processo travaria a si mesmo. So chega aqui a
+            # thread que ja segura a RLock, isto e, a dona.
             estado[0] += 1
             reentrou = True
         else:
@@ -296,7 +389,10 @@ def _trava_real(credencial, timeout=30):
     except OSError as e:
         # Nem o arquivo de trava da para criar. Quem explica o problema de
         # verdade e o `pode_gravar` de quem chamou, com mensagem util — nao um
-        # erro cru de abertura de arquivo. Segue sem trava.
+        # erro cru de abertura de arquivo. Segue sem trava — salvo quando a
+        # trava e exigida.
+        if exigir:
+            raise TravaIndisponivel("nao deu para criar %s" % alvo.name)
         _avisar_sem_trava(chave, "nao deu para criar %s" % alvo.name)
         yield
         return
@@ -310,6 +406,8 @@ def _trava_real(credencial, timeout=30):
                 if e.errno in _NAO_SUPORTADO:
                     # Este sistema de arquivos nao faz trava. Esperar e depois
                     # falhar quebraria quem hoje funciona.
+                    if exigir:
+                        raise TravaIndisponivel("o sistema de arquivos nao suporta")
                     _avisar_sem_trava(chave, "o sistema de arquivos nao suporta")
                     yield
                     return
@@ -321,7 +419,7 @@ def _trava_real(credencial, timeout=30):
                     )
                 time.sleep(0.1)
         with _guarda:
-            _abertas[chave] = [1, fd]
+            _abertas[chave] = [1, fd, threading.get_ident()]
         try:
             yield
         finally:
@@ -346,6 +444,11 @@ def trava(credencial, timeout=30):
     O arquivo de trava e separado, permanente e sem vencimento — ver o bloco de
     comentarios acima para o porque de cada uma dessas tres coisas."""
     return _trava_real(credencial, timeout)
+
+
+def trava_exigida(credencial, timeout=30):
+    """Como `trava`, mas sem trava nao entra: levanta TravaIndisponivel."""
+    return _trava_real(credencial, timeout, exigir=True)
 
 
 def pode_gravar(destino):
@@ -376,7 +479,7 @@ def pode_gravar(destino):
             pass
 
 
-def gravar_insistindo(destino, conteudo, tentativas=3, espera=0.2):
+def gravar_insistindo(destino, conteudo, tentativas=3, espera=0.2, duravel=False):
     """`gravar_protegido` com algumas tentativas.
 
     Recebido um par valido do provedor, insistir na GRAVACAO e correto: o par ja
@@ -385,6 +488,8 @@ def gravar_insistindo(destino, conteudo, tentativas=3, espera=0.2):
     ultima = None
     for n in range(max(1, tentativas)):
         try:
+            if duravel:
+                return gravar_protegido(destino, conteudo, duravel=True)
             return gravar_protegido(destino, conteudo)
         except OSError as e:
             ultima = e
