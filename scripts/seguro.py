@@ -204,6 +204,20 @@ class TravaOcupada(RuntimeError):
     """Outra execucao esta renovando a credencial nesta pasta."""
 
 
+class TravaIndisponivel(RuntimeError):
+    """Esta pasta nao deixa travar, e quem chamou exige a trava.
+
+    Usada no app da turma [LST-18163]: ali o pacote PARA em vez de seguir sem
+    trava (decisao do Marvin, 01/12). No app proprio continua seguindo e
+    avisando, como desde a 1.8.6."""
+
+    def __init__(self, motivo):
+        super().__init__(
+            "Nao deu para usar a trava de renovacao nesta pasta (%s). Com o app "
+            "da turma o pacote nao segue sem ela. Mova a pasta para Documentos, "
+            "fora de pasta de rede ou de nuvem, e rode de novo." % motivo)
+
+
 # "ocupado" e "este sistema nao sabe travar" chegam os dois como OSError, e
 # confundir os dois tem consequencia grave nas duas direcoes: tratar
 # nao-suportado como ocupado faz a renovacao esperar e FALHAR em pasta de rede
@@ -267,7 +281,7 @@ def _destravar(fd):
 
 
 @contextlib.contextmanager
-def _trava_real(credencial, timeout=30):
+def _trava_real(credencial, timeout=30, exigir=False):
     alvo = caminho_da_trava(credencial)
     alvo.parent.mkdir(parents=True, exist_ok=True)
     chave = str(alvo.resolve())
@@ -296,7 +310,10 @@ def _trava_real(credencial, timeout=30):
     except OSError as e:
         # Nem o arquivo de trava da para criar. Quem explica o problema de
         # verdade e o `pode_gravar` de quem chamou, com mensagem util — nao um
-        # erro cru de abertura de arquivo. Segue sem trava.
+        # erro cru de abertura de arquivo. Segue sem trava — salvo quando a
+        # trava e exigida.
+        if exigir:
+            raise TravaIndisponivel("nao deu para criar %s" % alvo.name)
         _avisar_sem_trava(chave, "nao deu para criar %s" % alvo.name)
         yield
         return
@@ -310,6 +327,8 @@ def _trava_real(credencial, timeout=30):
                 if e.errno in _NAO_SUPORTADO:
                     # Este sistema de arquivos nao faz trava. Esperar e depois
                     # falhar quebraria quem hoje funciona.
+                    if exigir:
+                        raise TravaIndisponivel("o sistema de arquivos nao suporta")
                     _avisar_sem_trava(chave, "o sistema de arquivos nao suporta")
                     yield
                     return
@@ -346,6 +365,11 @@ def trava(credencial, timeout=30):
     O arquivo de trava e separado, permanente e sem vencimento — ver o bloco de
     comentarios acima para o porque de cada uma dessas tres coisas."""
     return _trava_real(credencial, timeout)
+
+
+def trava_exigida(credencial, timeout=30):
+    """Como `trava`, mas sem trava nao entra: levanta TravaIndisponivel."""
+    return _trava_real(credencial, timeout, exigir=True)
 
 
 def pode_gravar(destino):
