@@ -75,5 +75,6 @@ aprovação: não existe outro app emprestado.
 | `A aplicacao mudou depois de gerar o link` | trocou de aplicação entre gerar o link e colar o retorno | gere o link de novo: `python3 autorizar.py` |
 | `O app da turma trocou de chave; ja guardei a nova` | a Sebem Labs trocou a chave | conecte de novo: `python3 autorizar.py` e a etapa 5 |
 | `O app da turma acabou em DD/MM` | fim do prazo | aplicação própria |
+| `A turma foi encerrada antes do prazo (o app valia ate DD/MM)` | a Sebem Labs desligou a turma antes da data | aplicação própria |
 | `Com o app da turma o pacote nao segue sem ela` (trava) | a pasta não deixa travar (rede, nuvem) | mova a pasta para Documentos e rode de novo |
 | `a ultima renovacao nao confirmou` (no `check`) ou `A ultima renovacao ficou sem resposta` | a internet caiu no meio de uma renovação; pode ter gasto a renovação | conecte de novo: `python3 autorizar.py` e a etapa 5. Não rode `renovar` antes |
