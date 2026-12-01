@@ -900,3 +900,78 @@ def test_concluir_com_sessao_antiga_sem_app_continua_funcionando(pasta_limpa, mo
     monkeypatch.setattr(meli, "post_form", lambda url, dados: _par_novo())
     t, _ = autorizar.concluir("RETORNO.txt")
     assert t["app_id"] == "999"
+
+
+# ============================== revisao Cypher, rodada 2 (Codex, 01/12)
+
+@pytest.mark.parametrize("status", [408, 409, 429])
+def test_resposta_ambigua_mantem_a_marca(pasta_limpa, monkeypatch, status):
+    """So recusa comprovada (400/401/403 do /oauth/token) tira a marca."""
+    _credenciais(pasta_limpa, "999", "segredo-proprio")
+    _tokens(pasta_limpa, app_id="999")
+    monkeypatch.setattr(meli, "post_form", _recusa(status, None))
+    with pytest.raises(meli.ErroDaAPI):
+        meli.get_access_token()
+    assert _salvo(pasta_limpa).get("renovacao_incerta")
+
+
+@pytest.mark.parametrize("status", [400, 401, 403])
+def test_recusa_comprovada_tira_a_marca(pasta_limpa, monkeypatch, status):
+    _credenciais(pasta_limpa, "999", "segredo-proprio")
+    _tokens(pasta_limpa, app_id="999")
+    monkeypatch.setattr(meli, "post_form", _recusa(status, "invalid_grant"))
+    with pytest.raises(meli.ErroDaAPI):
+        meli.get_access_token()
+    assert "renovacao_incerta" not in _salvo(pasta_limpa)
+
+
+def test_chave_nova_da_turma_pede_para_conectar_de_novo(pasta_limpa, monkeypatch):
+    """Uma decisao so: sem segunda tentativa, nem automatica nem sugerida."""
+    _credenciais(pasta_limpa)
+    _turma_gravada(pasta_limpa)
+    _tokens(pasta_limpa, app_id="1234567890")
+    monkeypatch.setattr(meli, "post_form", _recusa(401, "invalid_client"))
+    monkeypatch.setattr(turma, "rebuscar", lambda *a, **k: turma.validar(
+        _resposta_ativa(client_secret=SEGREDO_NOVO)))
+    with pytest.raises(meli.SemAutorizacao) as e:
+        meli.get_access_token()
+    assert "autorizar.py" in str(e.value)
+    assert "renovar" not in str(e.value)
+
+
+def test_gravacao_protegida_sincroniza_a_pasta(tmp_path, monkeypatch):
+    """Sem sincronizar a pasta depois do replace, uma queda de energia pode
+    trazer de volta o tokens.json antigo, sem a marca de incerta."""
+    vistos = []
+    monkeypatch.setattr(seguro, "_sincronizar_pasta", lambda p: vistos.append(Path(p)))
+    seguro.gravar_protegido(tmp_path / "tokens.json", "{}")
+    assert vistos == [tmp_path]
+
+
+def test_trava_nao_deixa_outra_thread_entrar(tmp_path):
+    """Reentrada e so da thread dona; outra thread do mesmo processo espera."""
+    import threading
+    arq = tmp_path / "tokens.json"
+    dentro = threading.Event()
+    sair = threading.Event()
+    resultado = {}
+
+    def dona():
+        with seguro.trava_exigida(arq):
+            dentro.set()
+            sair.wait(5)
+
+    t = threading.Thread(target=dona)
+    t.start()
+    assert dentro.wait(5)
+    try:
+        resultado["em_uso_aqui"] = seguro.trava_em_uso(arq)
+        with pytest.raises(seguro.TravaOcupada):
+            with seguro.trava_exigida(arq, timeout=0.3):
+                pass
+    finally:
+        sair.set()
+        t.join(5)
+    assert resultado["em_uso_aqui"] is False
+    with seguro.trava_exigida(arq, timeout=1):
+        assert seguro.trava_em_uso(arq)

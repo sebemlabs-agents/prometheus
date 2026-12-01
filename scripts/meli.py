@@ -443,9 +443,11 @@ def get_access_token(forcar=False):
                 },
             )
         except ErroDaAPI as e:
-            if e.status is not None and e.status < 500:
-                # Resposta definitiva: o refresh nao foi aceito. Volta o
-                # arquivo como estava (sem a marca).
+            if e.status in RECUSA_COMPROVADA:
+                # Recusa comprovada: o refresh nao foi aceito. Volta o arquivo
+                # como estava (sem a marca). Qualquer outra resposta (408,
+                # 429, 5xx...) nao prova que o refresh ficou intacto: a marca
+                # fica.
                 _desmarcar(t)
                 if cfg.get("_origem") == "turma" and e.status in (400, 401):
                     _explicar_recusa_da_turma(cfg)
@@ -476,6 +478,10 @@ def _conferir_emissor(t, cfg):
             "de aplicacao, conecte de novo: python3 autorizar.py (nada foi enviado "
             "ao Mercado Livre)."
         )
+
+
+# Recusas do /oauth/token que provam que o refresh NAO foi consumido.
+RECUSA_COMPROVADA = (400, 401, 403)
 
 
 def _desmarcar(t):
@@ -518,8 +524,7 @@ def _explicar_recusa_da_turma(cfg):
     atual = turma.ler() or {}
     turma.gravar(nova, atual.get("codigo") or "")
     raise SemAutorizacao(
-        "O app da turma trocou de chave; ja guardei a nova. Rode de novo: "
-        "python3 meli.py renovar. Se o Mercado Livre recusar, conecte de novo: "
+        "O app da turma trocou de chave; ja guardei a nova. Conecte de novo: "
         "python3 autorizar.py"
     )
 

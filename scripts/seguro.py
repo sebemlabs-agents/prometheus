@@ -87,6 +87,30 @@ def fechado(arquivo):
         return False
 
 
+def _sincronizar_pasta(pasta):
+    """Leva ao disco a TROCA de nome feita pelo os.replace.
+
+    O fsync do temporario garante o conteudo, nao a entrada da pasta: numa
+    queda de energia logo depois, o sistema pode voltar com o arquivo antigo
+    (sem a marca de incerta, ou com um refresh ja consumido). No Windows nao
+    ha como abrir pasta para fsync; a troca de nome do NTFS e registrada no
+    diario do proprio sistema de arquivos. Sistema que nao aceita fsync de
+    pasta segue: o conteudo ja foi para o disco, e recusar quebraria quem hoje
+    funciona."""
+    if os.name == "nt":
+        return
+    try:
+        fd = os.open(str(pasta), os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 def gravar_protegido(destino, conteudo):
     """Grava arquivo de segredo ja restrito ao dono, sem janela de exposicao.
 
@@ -112,6 +136,7 @@ def gravar_protegido(destino, conteudo):
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, str(destino))
+        _sincronizar_pasta(destino.parent)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -246,6 +271,7 @@ def _avisar_sem_trava(alvo, motivo):
 
 
 _abertas = {}
+_internas = {}
 _guarda = threading.Lock()
 
 
@@ -258,7 +284,8 @@ def caminho_da_trava(credencial):
 def trava_em_uso(credencial):
     """Diz se ESTE processo esta dentro da trava. Para testes e diagnostico."""
     with _guarda:
-        return str(caminho_da_trava(credencial).resolve()) in _abertas
+        estado = _abertas.get(str(caminho_da_trava(credencial).resolve()))
+        return estado is not None and estado[2] == threading.get_ident()
 
 
 def _tentar_travar(fd):
@@ -286,11 +313,32 @@ def _trava_real(credencial, timeout=30, exigir=False):
     alvo.parent.mkdir(parents=True, exist_ok=True)
     chave = str(alvo.resolve())
 
+    # Entre threads do mesmo processo: RLock por credencial. O flock e por
+    # processo; sem isto uma segunda thread entraria como se fosse reentrada
+    # e mandaria o mesmo refresh de uso unico.
+    with _guarda:
+        interna = _internas.setdefault(chave, threading.RLock())
+    if not interna.acquire(timeout=max(0, timeout)):
+        raise TravaOcupada(
+            "Outra execucao esta renovando a credencial nesta pasta. "
+            "Espere ela terminar e rode de novo — nao rode duas ao "
+            "mesmo tempo na mesma pasta."
+        )
+    try:
+        with _trava_do_processo(alvo, chave, timeout, exigir):
+            yield
+    finally:
+        interna.release()
+
+
+@contextlib.contextmanager
+def _trava_do_processo(alvo, chave, timeout, exigir):
     with _guarda:
         estado = _abertas.get(chave)
         if estado is not None:
             # Reentrante: `renovar()` e o caminho forcado passam pela mesma
-            # trava. Sem isto o processo travaria a si mesmo.
+            # trava. Sem isto o processo travaria a si mesmo. So chega aqui a
+            # thread que ja segura a RLock, isto e, a dona.
             estado[0] += 1
             reentrou = True
         else:
@@ -340,7 +388,7 @@ def _trava_real(credencial, timeout=30, exigir=False):
                     )
                 time.sleep(0.1)
         with _guarda:
-            _abertas[chave] = [1, fd]
+            _abertas[chave] = [1, fd, threading.get_ident()]
         try:
             yield
         finally:

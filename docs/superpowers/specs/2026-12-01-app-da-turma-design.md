@@ -70,9 +70,9 @@ do app (18.000 chamadas/hora, medido em 01/12 via `GET /applications/{id}` de ou
   `/oauth/token` dentro da trava): rebusca a configuração com o código guardado.
   - veio `encerrado` → mensagem "O app da turma acabou em DD/MM. Conecte o seu: <cookbook>". Não
     apaga nada.
-  - veio chave **diferente** → grava `turma.json` novo e **não tenta de novo**: pede para rodar
-    `renovar` (que manda o refresh uma vez, com a chave nova) ou conectar de novo. *(Substituído
-    em 01/12 pela revisão do Codex: nenhuma segunda tentativa automática na mesma chamada.)*
+  - veio chave **diferente** → grava `turma.json` novo, **não tenta de novo** e pede para conectar
+    de novo (`python3 autorizar.py`). *(Substituído em 01/12 pela revisão do Codex: nenhuma
+    segunda tentativa, nem automática nem sugerida.)*
   - veio a mesma chave → erro original, sem nova tentativa.
 - `autorizar.py` no modo turma usa o `redirect_uri` da turma (a página com botão "copiar") e PKCE,
   como hoje. Passos da pessoa: `turma.py entrar CODIGO` → `autorizar.py` → colar a URL.
@@ -95,8 +95,8 @@ Medições no Mercado Livre (com conta de fora, no ensaio de 3/12):
 
 - **T0a** — trocar a Client Secret no DevCenter mantém o refresh de quem já autorizou? (Define se a
   troca serve para manutenção ou só para desligar.)
-- **T0b** — renovar com a chave errada consome o refresh? (Define se a nova tentativa da parte 2 é
-  segura.)
+- ~~**T0b**~~ — dispensado em 01/12: sem segunda tentativa, não importa se a chave errada consome
+  o refresh. Na troca de chave a pessoa conecta de novo.
 - **T0c** — aplicação "não certificada" aceita autorização de várias contas de fora? (3 a 5 contas.)
 - **T0d** — quantas chamadas um painel gasta por pessoa (define ondas da turma frente à cota).
 
@@ -221,4 +221,15 @@ Resposta integral fora do repositório (scratchpad da sessão). O que muda no de
    deployment → commit; no app do ML: conta descartável, só leitura, Client Credentials
    desmarcado, URI de retorno = `https://prometheus.sebemlabs.com.br/`; data de encerramento e
    troca da chave. Lista para o Marvin, fora do pacote do aluno.
+
+### Rodada 2 do Codex no conserto (01/12) — BLOQUEIA → corrigido
+
+- **Só recusa comprovada tira a marca** (400, 401, 403 do `/oauth/token`). 408, 429, 5xx e
+  qualquer outra resposta mantêm a marca de incerta.
+- **A troca de nome vai ao disco:** depois do `os.replace`, a pasta é sincronizada (`fsync` da
+  pasta). No Windows não há fsync de pasta; o NTFS registra a troca no diário. Sistema que não
+  aceita segue, como na trava.
+- **Trava entre threads:** RLock por credencial antes do flock; reentrada só da thread dona.
+  `trava_em_uso` responde pela thread que pergunta.
+- **Decisão única na troca de chave da turma:** grava a nova e pede para conectar de novo.
 

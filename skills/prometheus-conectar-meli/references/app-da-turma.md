@@ -73,7 +73,7 @@ aprovação: não existe outro app emprestado.
 | `A sua aplicacao esta pela metade ... e esta pasta tambem tem o app da turma` | preencheu só parte do `credenciais.txt` | escolha um: completar a própria, ou esvaziar `MELI_APP_ID` e `MELI_CLIENT_SECRET` |
 | `A conexao desta pasta foi feita com outra aplicacao` | trocou de aplicação (turma ↔ própria) | `python3 autorizar.py` e a etapa 5. Nada foi enviado ao Mercado Livre |
 | `A aplicacao mudou depois de gerar o link` | trocou de aplicação entre gerar o link e colar o retorno | gere o link de novo: `python3 autorizar.py` |
-| `O app da turma trocou de chave; ja guardei a nova` | a Sebem Labs trocou a chave | `python3 meli.py renovar`. Se recusar, conecte de novo |
+| `O app da turma trocou de chave; ja guardei a nova` | a Sebem Labs trocou a chave | conecte de novo: `python3 autorizar.py` e a etapa 5 |
 | `O app da turma acabou em DD/MM` | fim do prazo | aplicação própria |
 | `Com o app da turma o pacote nao segue sem ela` (trava) | a pasta não deixa travar (rede, nuvem) | mova a pasta para Documentos e rode de novo |
 | `a ultima renovacao nao confirmou` (no `check`) ou `A ultima renovacao ficou sem resposta` | a internet caiu no meio de uma renovação; pode ter gasto a renovação | conecte de novo: `python3 autorizar.py` e a etapa 5. Não rode `renovar` antes |
