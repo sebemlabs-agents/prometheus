@@ -55,13 +55,26 @@ class CredenciaisIncompletas(RuntimeError):
 class TurmaEncerrada(CredenciaisIncompletas):
     """O app da turma acabou: a pessoa precisa da propria aplicacao."""
 
-    def __init__(self, valido_ate=None):
-        quando = (" em %s" % turma.ddmm(valido_ate)) if valido_ate else ""
+    def __init__(self, valido_ate=None, hoje=None):
+        # Com a data ainda pela frente, a pagina tirou a turma do ar antes do
+        # prazo: "acabou em 20/12" lido no dia 03/12 confunde.
+        # No proprio ultimo dia, "acabou em" e a frase natural.
+        try:
+            antes_do_prazo = (turma.date.fromisoformat(valido_ate)
+                              > (hoje or turma._hoje()))
+        except (TypeError, ValueError):
+            antes_do_prazo = False
+        if valido_ate and antes_do_prazo:
+            inicio = "A turma foi encerrada antes do prazo (o app valia ate %s)" % turma.ddmm(valido_ate)
+        elif valido_ate:
+            inicio = "O app da turma acabou em %s" % turma.ddmm(valido_ate)
+        else:
+            inicio = "O app da turma acabou"
         super().__init__(
-            "O app da turma acabou%s. Para seguir, conecte a sua propria "
+            "%s. Para seguir, conecte a sua propria "
             "aplicacao: preencha MELI_APP_ID e MELI_CLIENT_SECRET no "
             "credenciais.txt e rode python3 autorizar.py (o Claude te guia)."
-            % quando)
+            % inicio)
         self.valido_ate = valido_ate
 
 

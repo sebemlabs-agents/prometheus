@@ -463,6 +463,38 @@ def test_recusa_com_turma_encerrada_avisa_e_nao_repete(pasta_limpa, monkeypatch)
     assert (pasta_limpa / "turma.json").exists(), "nao apaga nada"
 
 
+def test_recusa_com_turma_encerrada_antes_do_prazo_nao_diz_que_acabou_no_futuro(pasta_limpa, monkeypatch):
+    # A pagina tirou a turma do ar com a data ainda pela frente: "acabou em
+    # 20/12" no dia 03/12 confunde. O aviso diz que foi encerrada e ate quando valia.
+    _turma_gravada(pasta_limpa, valido_ate="2026-12-20")
+    _tokens(pasta_limpa, app_id="1234567890")
+    monkeypatch.setattr(turma, "_hoje", lambda: date(2026, 12, 3))
+    monkeypatch.setattr(meli, "post_form", _recusa())
+    monkeypatch.setattr(turma.seguro, "abrir", _abrir_que_recusa(404))
+    with pytest.raises(meli.TurmaEncerrada) as e:
+        meli.get_access_token()
+    texto = str(e.value).lower()
+    assert "acabou em" not in texto
+    assert "foi encerrada" in texto and "valia ate 20/12" in texto
+    assert "autorizar.py" in texto
+
+
+def test_turma_vencida_segue_dizendo_que_acabou_na_data():
+    e = meli.TurmaEncerrada("2026-11-30", hoje=date(2026, 12, 3))
+    assert "acabou em 30/11" in str(e).lower()
+
+
+def test_turma_encerrada_no_ultimo_dia_diz_que_acabou_hoje():
+    e = meli.TurmaEncerrada("2026-12-03", hoje=date(2026, 12, 3))
+    texto = str(e).lower()
+    assert "acabou em 03/12" in texto and "antes do prazo" not in texto
+
+
+def test_turma_encerrada_com_data_estranha_nao_quebra():
+    e = meli.TurmaEncerrada("nao-e-data", hoje=date(2026, 12, 3))
+    assert "autorizar.py" in str(e)
+
+
 def test_recusa_com_chave_nova_guarda_a_chave_e_nao_repete(pasta_limpa, monkeypatch):
     _turma_gravada(pasta_limpa)
     _tokens(pasta_limpa, app_id="1234567890")
