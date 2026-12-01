@@ -23,6 +23,24 @@
 > 4. anotar a mudança aqui embaixo
 > 5. publicar pelo Cypher Guard
 
+## 1.9.0 — 1º de dezembro de 2026 (preparada, ainda não publicada)
+
+**Quem ainda não tem a aplicação própria conecta hoje pelo app da turma.**
+
+- Na imersão, com o código dito na aula, `python3 turma.py entrar` liga uma aplicação
+  emprestada por poucos dias. Cada pessoa autoriza a própria conta, e o acesso fica só na pasta
+  dela. A chave fica no `turma.json`, que entra no `.gitignore` (inclusive no de quem já tinha).
+- A aplicação própria sempre vence: quando ela sai, basta preencher o `credenciais.txt` e
+  conectar de novo. Os campos das duas nunca se misturam.
+- O acesso fica amarrado à aplicação que o emitiu: trocar de aplicação não queima a renovação,
+  o pacote pede para conectar de novo sem mandar nada ao Mercado Livre.
+- Recusa na renovação nunca é repetida. No app da turma, o pacote descobre se a turma acabou ou
+  se a chave foi trocada, e diz o que fazer.
+- Renovação sem resposta (internet caiu no meio) fica registrada, e o `check` avisa.
+- No app da turma, pasta que não deixa travar a renovação faz o pacote parar com instrução. No
+  app próprio continua como antes: segue e avisa.
+- `python3 meli.py check` mostra qual aplicação está em uso e, na da turma, até quando vale.
+
 ## 1.8.6 — 24 de novembro de 2026
 
 **O guia manda à página oficial do Mercado Livre e aceita os dois desfechos da aprovação.**

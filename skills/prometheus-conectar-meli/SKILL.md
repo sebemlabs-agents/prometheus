@@ -275,6 +275,10 @@ pergunte se já tem aplicação no DevCenter.
   página, não por um link de formulário direto, que pode mudar. Enviar não garante aprovação. Faça o pedido **no mesmo dia** e deixe pasta e `credenciais.txt` prontos enquanto
   espera. Ele faz os cliques, você explica. Na função do formulário, **Manage sales** é o foco
   da imersão (detalhe e o que dizer sobre outras no `devcenter.md`).
+- **Está numa turma da imersão, sem aplicação ainda, e tem o código da turma:** dá para
+  conectar hoje pelo **app da turma**, emprestado por poucos dias, enquanto o pedido dele anda.
+  Siga `references/app-da-turma.md` (pule as etapas 3 e 4) e **mande o pedido da aplicação
+  própria no mesmo dia**. Sem código, não existe app da turma.
 - **Já tem** (porque integra ERP, por exemplo): vá na seção "Reaproveitar uma aplicação que já
   existe" do mesmo arquivo. A regra é **adicionar** a URL de retorno e as permissões, nunca
   substituir — trocar a URL de um aplicativo em produção derruba a integração do ERP dele.
@@ -359,12 +363,13 @@ permanente, e ele constrói tudo igual. Depois resolve a aplicação com calma.
 
 Nunca apresente dado de demonstração como se fosse da conta dele.
 
-**Pedido feito e ainda em análise (até 10 dias) não é este caso:** não há modo demonstração
-nem aplicação emprestada. A pessoa para ali e retoma quando a aplicação aparecer ou a criação for liberada (`devcenter.md`,
-passo 5 do formulário).
+**Pedido feito e ainda em análise (até 10 dias) não é este caso:** não há modo demonstração.
+Se ele está numa turma da imersão e tem o código da turma, conecta pelo app da turma
+(`references/app-da-turma.md`) enquanto espera. Sem código, para ali e retoma quando a aplicação
+aparecer ou a criação for liberada (`devcenter.md`, passo 5 do formulário).
 
 **Pedido recusado pelo Mercado Livre também não é este caso:** não há modo demonstração nem
-aplicação emprestada. Pare a conexão ali e oriente (`devcenter.md`, "Se o pedido foi recusado").
+app da turma (contornar a recusa com aplicação emprestada põe a turma inteira em risco). Pare a conexão ali e oriente (`devcenter.md`, "Se o pedido foi recusado").
 Isso vale mesmo que também caiba outro caso da lista acima.
 
 ### 8. Deixar o pacote se atualizar sozinho
@@ -445,3 +450,5 @@ offline. Sem isso ela vai ter que refazer a autorização a cada poucas horas, e
 | "atualiza o painel" | `python3 painel.py` |
 | "reconectar", erro 401 ou 403, `invalid_grant` | etapa 5 de novo (e a 4, se o Secret mudou) |
 | "quero ver um dado cru da API" | `python3 meli.py get /algum/path` |
+| "tenho o código da turma", "não consegui criar a aplicação" (na imersão) | `references/app-da-turma.md` |
+| "minha aplicação saiu" (vindo do app da turma) | `references/app-da-turma.md`, "Quando a aplicação própria sair" |
