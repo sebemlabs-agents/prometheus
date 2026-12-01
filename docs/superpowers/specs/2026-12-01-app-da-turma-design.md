@@ -70,9 +70,9 @@ do app (18.000 chamadas/hora, medido em 01/12 via `GET /applications/{id}` de ou
   `/oauth/token` dentro da trava): rebusca a configuração com o código guardado.
   - veio `encerrado` → mensagem "O app da turma acabou em DD/MM. Conecte o seu: <cookbook>". Não
     apaga nada.
-  - veio chave **diferente** → grava `turma.json` novo e tenta **uma** vez mais, ainda dentro da
-    trava — **só se o teste T0b provar que a recusa por cliente não consome o refresh**. Sem essa
-    prova, não tenta de novo: pede nova autorização.
+  - veio chave **diferente** → grava `turma.json` novo e **não tenta de novo**: pede para rodar
+    `renovar` (que manda o refresh uma vez, com a chave nova) ou conectar de novo. *(Substituído
+    em 01/12 pela revisão do Codex: nenhuma segunda tentativa automática na mesma chamada.)*
   - veio a mesma chave → erro original, sem nova tentativa.
 - `autorizar.py` no modo turma usa o `redirect_uri` da turma (a página com botão "copiar") e PKCE,
   como hoje. Passos da pessoa: `turma.py entrar CODIGO` → `autorizar.py` → colar a URL.
@@ -109,8 +109,8 @@ Automáticos, cada um com o mutante que precisa reprovar:
 | Precedência | `credenciais.txt` cheio vence `turma.json` | turma acima do próprio |
 | Troca de app não queima refresh | `tokens.json` do app A + credencial B → nenhum POST sai | remover a checagem de `app_id` |
 | Par antigo sem `app_id` | comporta igual à 1.8.6 | exigir `app_id` |
-| Rebusca na recusa | chave nova → uma tentativa só, dentro da trava | laço sem limite / fora da trava |
-| Rebusca sem prova T0b | com a chave da nova tentativa desligada, pede reautorização | — |
+| Rebusca na recusa | chave nova → grava e para, sem segundo POST | repetir o POST com a chave nova |
+| Renovação incerta | com a marca de incerta, nenhum POST sai; pede `autorizar.py` | ignorar a marca |
 | Nada imprime segredo | saídas de `entrar`, `check`, erros, com segredo fictício | logar a resposta |
 | `turma.json` sensível | aparece no `.gitignore` gerado e na checagem de nuvem | tirar da lista |
 | Suíte atual | `tests/` inteira verde | — |
@@ -202,3 +202,23 @@ Resposta integral fora do repositório (scratchpad da sessão). O que muda no de
    antes do prazo: trocar a chave na hora e a turma reconecta.
 3. **Trava indisponível:** no modo turma o pacote **para** com mensagem clara (renovar e autorizar);
    no app próprio continua como na 1.8.6 (segue e avisa).
+
+## Revisão Cypher do diff (Codex, 01/12) — veredito BLOQUEIA, corrigido no código
+
+1. **Renovação incerta podia repetir o refresh.** Agora a marca de incerta vai para o disco
+   **antes** do POST (claim) e só sai quando o par novo é gravado ou o Mercado Livre responde
+   recusando. Resposta inválida, falha ao gravar, rede ou processo morto deixam a marca; com ela,
+   nenhum POST sai e o pacote pede `python3 autorizar.py`. Sem conseguir gravar a marca, não
+   renova. Vale também para o app próprio (mudança de comportamento em relação à 1.8.6: antes,
+   depois de um timeout, a próxima execução tentava de novo).
+2. **Trava da turma escolhida antes de reler a origem.** Dentro do trecho, se a configuração é
+   da turma e a trava real não foi pega, para com `TravaIndisponivel` antes de qualquer POST
+   (renovação e troca do code).
+3. **`.oauth_state` nascia aberto e fechava depois.** Agora é gravado protegido desde a abertura.
+4. **Spec contradizia a decisão de não repetir.** Corrigido acima.
+5. **Compensações de produção sem prova** (não é código): antes de anunciar, registrar com data
+   e responsável — firewall com limite por IP testado no domínio de produção; domínio →
+   deployment → commit; no app do ML: conta descartável, só leitura, Client Credentials
+   desmarcado, URI de retorno = `https://prometheus.sebemlabs.com.br/`; data de encerramento e
+   troca da chave. Lista para o Marvin, fora do pacote do aluno.
+

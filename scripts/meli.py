@@ -395,7 +395,16 @@ def get_access_token(forcar=False):
             raise SemAutorizacao(
                 "A conexao nao tem renovacao automatica. Refaca: python3 autorizar.py"
             )
+        if t.get("renovacao_incerta"):
+            # A ultima tentativa ficou sem resposta: o Mercado Livre pode ter
+            # consumido o refresh. Mandar de novo e mandar um token gasto.
+            raise SemAutorizacao(
+                "A ultima renovacao ficou sem resposta (%s) e pode ter gasto a "
+                "renovacao desta conexao. Para nao arriscar, conecte de novo: "
+                "python3 autorizar.py" % t["renovacao_incerta"]
+            )
         cfg = carregar_env()
+        exigir_trava_real(cfg)
         _conferir_emissor(t, cfg)
         # Confere ANTES de consumir o refresh: sem isto, uma pasta que nao
         # aceita gravacao faz o token de uso unico ser queimado sem o par novo
@@ -404,6 +413,21 @@ def get_access_token(forcar=False):
             raise SemAutorizacao(
                 "Nao consigo gravar na pasta da conexao, entao nao renovei "
                 "(renovar sem poder guardar o resultado derrubaria o acesso). "
+                "Confira a permissao da pasta e rode de novo."
+            )
+        # Claim antes do POST: a marca de incerta vai para o disco ANTES de o
+        # refresh sair. So some quando o par novo for gravado (salvar_tokens
+        # reescreve o arquivo) ou quando o Mercado Livre responder recusando.
+        # Resposta invalida, falha ao gravar, rede ou processo morto no meio:
+        # a marca fica, e a proxima execucao nao manda o refresh de novo.
+        # Sem conseguir marcar, nao renova.
+        try:
+            seguro.gravar_insistindo(TOKENS_FILE, json.dumps(
+                dict(t, renovacao_incerta=time.strftime("%Y-%m-%d %H:%M:%S")),
+                indent=2, ensure_ascii=False) + "\n")
+        except OSError:
+            raise SemAutorizacao(
+                "Nao consegui gravar na pasta da conexao, entao nao renovei. "
                 "Confira a permissao da pasta e rode de novo."
             )
         # Uma tentativa, e so. Refresh de uso unico: repetir manda um token que
@@ -419,15 +443,12 @@ def get_access_token(forcar=False):
                 },
             )
         except ErroDaAPI as e:
-            if e.status is None or e.status >= 500:
-                _marcar_incerta(t)
-            elif cfg.get("_origem") == "turma" and e.status in (400, 401):
-                _explicar_recusa_da_turma(cfg)
-            raise
-        except (OSError, ValueError):
-            # Sem resposta (rede, tempo esgotado, corpo ilegivel): nao da para
-            # saber se o refresh foi consumido. Registra e nao repete.
-            _marcar_incerta(t)
+            if e.status is not None and e.status < 500:
+                # Resposta definitiva: o refresh nao foi aceito. Volta o
+                # arquivo como estava (sem a marca).
+                _desmarcar(t)
+                if cfg.get("_origem") == "turma" and e.status in (400, 401):
+                    _explicar_recusa_da_turma(cfg)
             raise
         return salvar_tokens(novo, app_id=cfg["MELI_APP_ID"])["access_token"]
 
@@ -457,17 +478,25 @@ def _conferir_emissor(t, cfg):
         )
 
 
-def _marcar_incerta(t):
-    """Registra no tokens.json que a ultima renovacao ficou sem resposta.
+def _desmarcar(t):
+    """Tira a marca de incerta depois de uma recusa COM resposta.
 
-    O par atual NAO e apagado: pode ainda valer. A marca some na proxima
-    renovacao que der certo (salvar_tokens reescreve o arquivo)."""
-    dados = dict(t, renovacao_incerta=time.strftime("%Y-%m-%d %H:%M:%S"))
+    Se nao der para gravar, a marca fica: falha fechada (pede para conectar de
+    novo), nunca manda o refresh de novo."""
     try:
         seguro.gravar_insistindo(
-            TOKENS_FILE, json.dumps(dados, indent=2, ensure_ascii=False) + "\n")
+            TOKENS_FILE, json.dumps(t, indent=2, ensure_ascii=False) + "\n")
     except OSError:
         pass
+
+
+def exigir_trava_real(cfg):
+    """No app da turma, confere DEPOIS de entrar no trecho que a trava e real.
+
+    A origem e lida para escolher a trava e de novo dentro dela; se mudou de
+    propria para turma no meio, a trava escolhida pode ter sido a opcional."""
+    if cfg.get("_origem") == "turma" and not seguro.trava_em_uso(TOKENS_FILE):
+        raise seguro.TravaIndisponivel("a trava nao foi pega para o app da turma")
 
 
 def _explicar_recusa_da_turma(cfg):
@@ -599,8 +628,8 @@ def _main():
         }[estado]))
         incerta = renovacao_incerta()
         if incerta:
-            print("%-22s a ultima renovacao nao confirmou (%s). Rode: python3 meli.py "
-                  "renovar — se recusar, conecte de novo" % ("ATENCAO", incerta))
+            print("%-22s a ultima renovacao nao confirmou (%s). Conecte de novo: "
+                  "python3 autorizar.py" % ("ATENCAO", incerta))
         if o["origem"] == "turma":
             return 0
         return 1 if "VAZIO" in s["chaves"].values() else 0

@@ -36,7 +36,10 @@
   o pacote pede para conectar de novo sem mandar nada ao Mercado Livre.
 - Recusa na renovação nunca é repetida. No app da turma, o pacote descobre se a turma acabou ou
   se a chave foi trocada, e diz o que fazer.
-- Renovação sem resposta (internet caiu no meio) fica registrada, e o `check` avisa.
+- Renovação sem resposta (internet caiu no meio) fica registrada **antes** de a renovação sair,
+  e a próxima execução não manda de novo: pede para conectar de novo. Vale também para o app
+  próprio — antes, depois de uma queda, o pacote tentava de novo e podia gastar a conexão.
+- O arquivo da sessão de autorização nasce fechado, em vez de fechar depois de gravado.
 - No app da turma, pasta que não deixa travar a renovação faz o pacote parar com instrução. No
   app próprio continua como antes: segue e avisa.
 - `python3 meli.py check` mostra qual aplicação está em uso e, na da turma, até quando vale.

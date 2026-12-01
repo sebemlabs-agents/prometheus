@@ -82,16 +82,16 @@ def gerar_url(site="MLB"):
     # App ID e URL de retorno entram na sessao: a troca do code confere que
     # continuam os mesmos. Trocar de aplicacao entre o link e a volta faria o
     # code de um app ser trocado com a chave de outro [LST-18163].
-    STATE_FILE.write_text(
-        json.dumps({"state": state, "code_verifier": verifier,
-                    "app_id": cfg["MELI_APP_ID"],
-                    "redirect_uri": cfg["MELI_REDIRECT_URI"]}),
-        encoding="utf-8"
-    )
-    try:
-        os.chmod(STATE_FILE, 0o600)
-    except OSError:
-        pass
+    # Fechado desde a abertura: o code_verifier e o que impede um code vazado
+    # de ser trocado por outra pessoa. Gravar e fechar depois deixava uma
+    # janela de leitura.
+    r = seguro.gravar_protegido(STATE_FILE, json.dumps(
+        {"state": state, "code_verifier": verifier,
+         "app_id": cfg["MELI_APP_ID"],
+         "redirect_uri": cfg["MELI_REDIRECT_URI"]}))
+    if r.get("protegido") is False:
+        print("aviso: nao deu para confirmar a restricao de leitura de %s."
+              % STATE_FILE.name, file=sys.stderr)
     params = {
         "response_type": "code",
         "client_id": cfg["MELI_APP_ID"],
@@ -196,6 +196,7 @@ def concluir(arquivo=RETORNO_PADRAO):
         # para nao cruzar com uma rotina renovando na mesma pasta.
         with meli.trava_da_conexao():
             cfg = carregar_env()
+            meli.exigir_trava_real(cfg)
             _conferir_sessao(sessao, cfg)
             t = trocar_code_por_token(code, verifier, cfg)
         return t, esvaziar(alvo)

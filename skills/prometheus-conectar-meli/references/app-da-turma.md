@@ -76,4 +76,4 @@ aprovação: não existe outro app emprestado.
 | `O app da turma trocou de chave; ja guardei a nova` | a Sebem Labs trocou a chave | `python3 meli.py renovar`. Se recusar, conecte de novo |
 | `O app da turma acabou em DD/MM` | fim do prazo | aplicação própria |
 | `Com o app da turma o pacote nao segue sem ela` (trava) | a pasta não deixa travar (rede, nuvem) | mova a pasta para Documentos e rode de novo |
-| `a ultima renovacao nao confirmou` (no `check`) | a internet caiu no meio de uma renovação | `python3 meli.py renovar`. Se recusar, conecte de novo |
+| `a ultima renovacao nao confirmou` (no `check`) ou `A ultima renovacao ficou sem resposta` | a internet caiu no meio de uma renovação; pode ter gasto a renovação | conecte de novo: `python3 autorizar.py` e a etapa 5. Não rode `renovar` antes |

@@ -540,13 +540,150 @@ def test_renovacao_sem_resposta_marca_a_credencial_como_incerta(pasta_limpa, mon
     assert salvo["refresh_token"] == "RT", "nao pode apagar o refresh"
 
 
-def test_renovacao_que_deu_certo_limpa_a_marca_de_incerta(pasta_limpa, monkeypatch):
-    _credenciais(pasta_limpa, "999", "segredo-proprio")
+def test_conectar_de_novo_limpa_a_marca_de_incerta(pasta_limpa):
     _tokens(pasta_limpa, app_id="999", renovacao_incerta="2026-12-01 10:00:00")
-    monkeypatch.setattr(meli, "post_form", lambda url, dados: _par_novo())
-    meli.get_access_token()
+    meli.salvar_tokens(_par_novo(), app_id="999")
     salvo = json.loads((pasta_limpa / "tokens.json").read_text(encoding="utf-8"))
     assert "renovacao_incerta" not in salvo
+
+
+# ===================== revisao Cypher (Codex, 01/12): incerto nao repete
+
+def _salvo(pasta_):
+    return json.loads((pasta_ / "tokens.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("forcar", [False, True])
+def test_credencial_incerta_nao_manda_novo_post(pasta_limpa, monkeypatch, forcar):
+    """Se o Mercado Livre consumiu o refresh na tentativa sem resposta, mandar
+    de novo e mandar um token gasto. Com a marca, so conectando de novo."""
+    _credenciais(pasta_limpa, "999", "segredo-proprio")
+    _tokens(pasta_limpa, app_id="999", renovacao_incerta="2026-12-01 10:00:00")
+    monkeypatch.setattr(meli, "post_form", lambda *a, **k: pytest.fail(
+        "mandou refresh com a credencial incerta"))
+    with pytest.raises(meli.SemAutorizacao) as e:
+        meli.get_access_token(forcar=forcar)
+    assert "autorizar.py" in str(e.value)
+
+
+def test_marca_de_incerta_vem_antes_do_post(pasta_limpa, monkeypatch):
+    """Claim antes do POST: se o processo morrer no meio, a marca ja esta la."""
+    _credenciais(pasta_limpa, "999", "segredo-proprio")
+    _tokens(pasta_limpa, app_id="999")
+    visto = {}
+
+    def post(url, dados):
+        visto["marca"] = _salvo(pasta_limpa).get("renovacao_incerta")
+        return _par_novo()
+
+    monkeypatch.setattr(meli, "post_form", post)
+    meli.get_access_token()
+    assert visto["marca"], "o POST saiu sem a marca gravada antes"
+    assert "renovacao_incerta" not in _salvo(pasta_limpa)
+
+
+def test_sem_gravar_a_marca_nao_manda_post(pasta_limpa, monkeypatch):
+    _credenciais(pasta_limpa, "999", "segredo-proprio")
+    _tokens(pasta_limpa, app_id="999")
+
+    def falha(*a, **k):
+        raise OSError("disco cheio")
+
+    monkeypatch.setattr(seguro, "gravar_insistindo", falha)
+    monkeypatch.setattr(meli, "post_form", lambda *a, **k: pytest.fail(
+        "mandou o refresh sem conseguir marcar"))
+    with pytest.raises(meli.SemAutorizacao):
+        meli.get_access_token()
+
+
+def test_resposta_200_invalida_deixa_a_marca(pasta_limpa, monkeypatch):
+    _credenciais(pasta_limpa, "999", "segredo-proprio")
+    _tokens(pasta_limpa, app_id="999")
+    monkeypatch.setattr(meli, "post_form", lambda url, dados: {"access_token": ""})
+    with pytest.raises(Exception):
+        meli.get_access_token()
+    assert _salvo(pasta_limpa).get("renovacao_incerta")
+    assert _salvo(pasta_limpa)["refresh_token"] == "RT"
+
+
+def test_falha_ao_gravar_o_par_novo_deixa_a_marca(pasta_limpa, monkeypatch):
+    _credenciais(pasta_limpa, "999", "segredo-proprio")
+    _tokens(pasta_limpa, app_id="999")
+    original = seguro.gravar_insistindo
+    chamadas = {"n": 0}
+
+    def grava(destino, conteudo, *a, **k):
+        chamadas["n"] += 1
+        if chamadas["n"] > 1:
+            raise OSError("pasta sumiu")
+        return original(destino, conteudo, *a, **k)
+
+    monkeypatch.setattr(seguro, "gravar_insistindo", grava)
+    monkeypatch.setattr(meli, "post_form", lambda url, dados: _par_novo())
+    with pytest.raises(OSError):
+        meli.get_access_token()
+    assert _salvo(pasta_limpa).get("renovacao_incerta")
+
+
+def test_recusa_definitiva_da_turma_desmarca_para_a_chave_nova(pasta_limpa, monkeypatch):
+    """Recusa com resposta = o refresh nao foi aceito: tira a marca, senao o
+    'renovar de novo' depois da troca de chave ficaria bloqueado."""
+    _credenciais(pasta_limpa)
+    _turma_gravada(pasta_limpa)
+    _tokens(pasta_limpa, app_id="1234567890")
+    monkeypatch.setattr(meli, "post_form", _recusa(401, "invalid_client"))
+    monkeypatch.setattr(turma, "rebuscar", lambda *a, **k: turma.validar(
+        _resposta_ativa(client_secret=SEGREDO_NOVO)))
+    with pytest.raises(meli.SemAutorizacao):
+        meli.get_access_token()
+    assert "renovacao_incerta" not in _salvo(pasta_limpa)
+
+
+# ================ trava da turma conferida DEPOIS de entrar no trecho
+
+def test_turma_sem_trava_real_nao_renova(pasta_limpa, monkeypatch):
+    """A origem e lida para escolher a trava e de novo dentro dela. Se virou
+    turma no meio e a trava escolhida nao era real, PARA antes do POST."""
+    import contextlib
+    _credenciais(pasta_limpa)
+    _turma_gravada(pasta_limpa)
+    _tokens(pasta_limpa, app_id="1234567890")
+    monkeypatch.setattr(meli, "trava_da_conexao", lambda: contextlib.nullcontext())
+    monkeypatch.setattr(meli, "post_form", lambda *a, **k: pytest.fail(
+        "renovou a turma sem trava real"))
+    with pytest.raises(seguro.TravaIndisponivel):
+        meli.get_access_token()
+
+
+def test_turma_sem_trava_real_nao_troca_o_code(pasta_limpa, monkeypatch):
+    import contextlib
+    _credenciais(pasta_limpa)
+    _turma_gravada(pasta_limpa)
+    autorizar.gerar_url()
+    state = json.loads((pasta_limpa / ".oauth_state").read_text())["state"]
+    (pasta_limpa / "RETORNO.txt").write_text(
+        "%s?code=CODE-1&state=%s" % (URI_TURMA, state), encoding="utf-8")
+    monkeypatch.setattr(meli, "trava_da_conexao", lambda: contextlib.nullcontext())
+    monkeypatch.setattr(meli, "post_form", lambda *a, **k: pytest.fail(
+        "trocou o code da turma sem trava real"))
+    with pytest.raises(seguro.TravaIndisponivel):
+        autorizar.concluir("RETORNO.txt")
+
+
+# ========================= sessao do OAuth nasce fechada, nao fecha depois
+
+def test_sessao_do_oauth_e_gravada_protegida(pasta_limpa, monkeypatch):
+    gravados = []
+    original = seguro.gravar_protegido
+
+    def espia(destino, conteudo):
+        gravados.append(Path(destino).name)
+        return original(destino, conteudo)
+
+    monkeypatch.setattr(seguro, "gravar_protegido", espia)
+    _credenciais(pasta_limpa, "999", "segredo-proprio")
+    autorizar.gerar_url()
+    assert ".oauth_state" in gravados
 
 
 def test_recusa_definitiva_nao_marca_incerta(pasta_limpa, monkeypatch):
