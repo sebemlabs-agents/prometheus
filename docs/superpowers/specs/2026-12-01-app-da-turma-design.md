@@ -191,3 +191,14 @@ Resposta integral fora do repositório (scratchpad da sessão). O que muda no de
 3. **Trava indisponível:** hoje o pacote segue sem trava e avisa (há teste que espera isso). Codex
    quer parar. Opções: manter, parar só no modo turma, parar sempre. Mesma decisão aberta da
    LST-18152.
+
+## Decisões do Marvin (01/12, "Aprovo as três")
+
+1. **Exceção aceita** à regra `credencial-exposta`: a chave do app da turma vai para as pastas dos
+   alunos. Responsável: Marvin. Compensações obrigatórias: app descartável em conta que não é a da
+   Sebem que vende, só leitura, Client Credentials desmarcado, prazo fixo, chave trocada no fim.
+2. **Desligamento:** aviso à turma 3 dias antes; no dia do corte, `TURMA_ESTADO=encerrado` +
+   reimplantar + trocar a chave no DevCenter + revogar as autorizações que restarem no app. Vazou
+   antes do prazo: trocar a chave na hora e a turma reconecta.
+3. **Trava indisponível:** no modo turma o pacote **para** com mensagem clara (renovar e autorizar);
+   no app próprio continua como na 1.8.6 (segue e avisa).
