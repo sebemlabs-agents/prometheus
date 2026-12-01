@@ -2767,3 +2767,31 @@ def test_sem_instalacao_nenhuma_continua_avisando(tmp_path, monkeypatch, capsys)
     codigo, saida = _rodar_atualizacao(monkeypatch, capsys, base)
     assert codigo == 1
     assert "nao esta instalado" in saida
+
+
+def _sem_pasta_do_claude():
+    raise atualizacao.SemClaude("Nao achei a pasta de configuracao do Claude em /x/.claude.")
+
+
+def test_sem_pasta_do_claude_nao_para_e_aponta_a_tela(monkeypatch, capsys):
+    # No Cowork os comandos rodam numa area separada, sem ~/.claude: nao e
+    # defeito, e o pacote veio pelo aplicativo. "PARADO" assustava o aluno.
+    monkeypatch.setattr(atualizacao, "pasta_config", _sem_pasta_do_claude)
+    monkeypatch.setattr(sys, "argv", ["atualizacao.py"])
+    codigo = atualizacao._main()
+    saida = capsys.readouterr().out
+    assert codigo == 0
+    assert "PARADO" not in saida
+    assert "Sincronizar automaticamente" in saida
+    assert "codex plugin marketplace upgrade" in saida
+
+
+def test_sem_pasta_do_claude_ligar_explica_e_nao_finge(monkeypatch, capsys):
+    monkeypatch.setattr(atualizacao, "pasta_config", _sem_pasta_do_claude)
+    monkeypatch.setattr(sys, "argv", ["atualizacao.py", "--ligar"])
+    codigo = atualizacao._main()
+    saida = capsys.readouterr().out
+    assert codigo != 0
+    assert "PARADO" not in saida
+    assert "LIGADA" not in saida
+    assert "Sincronizar automaticamente" in saida

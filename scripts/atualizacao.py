@@ -50,6 +50,16 @@ RECADO_DO_APP = (
 )
 
 
+RECADO_SEM_PASTA = (
+    "Daqui nao consigo ver a configuracao do Claude, e isso nao e erro.\n"
+    "No Cowork os comandos rodam numa area separada, e o pacote veio pelo\n"
+    "aplicativo, pela sua conta. Quem liga a atualizacao automatica e a tela:\n"
+    "  Configuracoes > Plugins > prometheus > \"Sincronizar automaticamente\"\n"
+    "No Codex a atualizacao e manual, com\n"
+    "  codex plugin marketplace upgrade"
+)
+
+
 def pasta_config():
     bruto = os.environ.get("CLAUDE_CONFIG_DIR")
     base = Path(bruto).expanduser() if bruto else Path.home() / ".claude"
@@ -226,7 +236,13 @@ def _main():
         print(__doc__)
         return 0
 
-    agora = estado()
+    try:
+        agora = estado()
+    except SemClaude:
+        # Sem ~/.claude aqui: no Cowork e o normal. Explica a tela em vez de
+        # parar; com --ligar volta diferente de zero, porque nada foi ligado.
+        print(RECADO_SEM_PASTA)
+        return 1 if "--ligar" in args else 0
     if agora == "nao instalado":
         print("O pacote prometheus nao esta instalado nesta maquina.")
         return 1

@@ -33,12 +33,17 @@ da aplicação própria** (`devcenter.md`, "Quem nunca criou aplicação"), se a
 Quando a própria sair, ela troca em dois minutos (seção abaixo) e não perde nada do que construiu:
 os dados e o que ela montou ficam na pasta dela.
 Deixe a frase combinada: **quando o Mercado Livre aprovar, ela diz "minha aplicação saiu"** e você
-conduz a troca. O `meli.py check` repete esse lembrete enquanto a pasta estiver na aplicação demo.
+conduz a troca. **Quem aprova a aplicação própria é o Mercado Livre, nunca a Sebem Labs**: diga
+assim. A Sebem Labs só empresta a aplicação demo. O `meli.py check` repete esse lembrete
+enquanto a pasta estiver na aplicação demo.
 
 ## Passo a passo
 
-1. **Pasta preparada** (etapa 1 da skill), como sempre. No `credenciais.txt`, `MELI_APP_ID` e
-   `MELI_CLIENT_SECRET` **ficam vazios**.
+1. **Pasta preparada** (etapa 1 da skill), com uma diferença: **não pergunte o nome da loja**.
+   A URL de retorno é a da aplicação demo e chega pronta com o código. Rode só
+   `python3 pasta.py`. No `credenciais.txt`, `MELI_APP_ID` e `MELI_CLIENT_SECRET` **ficam vazios**.
+   O "próximo passo" que o `pasta.py` mostra (DevCenter, App ID) é o da aplicação própria:
+   não repasse. Na demo, o próximo é o passo 2 daqui.
 2. **Conferir o acesso à página da aplicação demo.** O pacote fala com
    `prometheus.sebemlabs.com.br` para buscar a aplicação (o Mercado Livre já foi conferido na
    etapa 2 da skill):
