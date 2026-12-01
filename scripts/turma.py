@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""App da turma: conectar o Mercado Livre sem aplicacao propria [LST-18163].
+"""Aplicacao demo da imersao: conectar o Mercado Livre sem aplicacao propria [LST-18163].
 
 Reserva para quem nao conseguiu criar a propria aplicacao no DevCenter. Na aula
 e dito um codigo; este script troca o codigo pela configuracao de uma aplicacao
 emprestada e grava em turma.json, nesta pasta. Depois a conexao e a de sempre:
     python3 autorizar.py
 
-Cada pessoa autoriza a PROPRIA conta. O acesso fica so no tokens.json desta
-pasta; a pagina da turma nunca ve nem guarda o acesso de ninguem.
+Cada pessoa autoriza a PROPRIA conta, uma so. O acesso fica so no tokens.json
+desta pasta; a pagina da aplicacao demo nunca ve nem guarda o acesso de ninguem.
 
-E temporario: o app da turma tem data para acabar. A aplicacao propria, quando
+E temporario: a aplicacao demo tem data para acabar. A aplicacao propria, quando
 ficar pronta, passa na frente sozinha — basta preencher o credenciais.txt.
 
 Uso:
@@ -96,7 +96,7 @@ def normalizar(codigo):
     c = re.sub(r"\s+", "", str(codigo or "")).upper()
     if not _CODIGO.match(c):
         raise CodigoInvalido(
-            "Esse codigo nao tem o formato do codigo da turma (letras, numeros e "
+            "Esse codigo nao tem o formato do codigo da aplicacao demo (letras, numeros e "
             "tracos, como foi dito na aula). Confira e digite de novo."
         )
     return c
@@ -105,26 +105,26 @@ def normalizar(codigo):
 def validar(cfg, exigir_estado=True):
     """Confere o contrato ANTES de gravar. Devolve so os campos combinados."""
     if not isinstance(cfg, dict):
-        raise RespostaDaTurmaInvalida("A pagina da turma respondeu fora do combinado.")
+        raise RespostaDaTurmaInvalida("A pagina da aplicacao demo respondeu fora do combinado.")
     if exigir_estado and cfg.get("estado") != "ativo":
-        raise RespostaDaTurmaInvalida("A pagina da turma nao entregou um app ativo.")
+        raise RespostaDaTurmaInvalida("A pagina da aplicacao demo nao entregou um app ativo.")
     app_id = cfg.get("app_id")
     if isinstance(app_id, int) and not isinstance(app_id, bool):
         app_id = str(app_id)
     if not isinstance(app_id, str) or not _APP_ID.match(app_id):
-        raise RespostaDaTurmaInvalida("A pagina da turma mandou um App ID invalido.")
+        raise RespostaDaTurmaInvalida("A pagina da aplicacao demo mandou um App ID invalido.")
     segredo = cfg.get("client_secret")
     if not isinstance(segredo, str) or not _SEGREDO.match(segredo):
-        raise RespostaDaTurmaInvalida("A pagina da turma mandou uma chave invalida.")
+        raise RespostaDaTurmaInvalida("A pagina da aplicacao demo mandou uma chave invalida.")
     if cfg.get("redirect_uri") != RETORNO_PERMITIDO:
         raise RespostaDaTurmaInvalida(
-            "A pagina da turma mandou um endereco de retorno que nao e o da Sebem "
+            "A pagina da aplicacao demo mandou um endereco de retorno que nao e o da Sebem "
             "Labs. Nada foi gravado.")
     valido_ate = cfg.get("valido_ate")
     try:
         date.fromisoformat(valido_ate)
     except (TypeError, ValueError):
-        raise RespostaDaTurmaInvalida("A pagina da turma mandou uma data invalida.")
+        raise RespostaDaTurmaInvalida("A pagina da aplicacao demo mandou uma data invalida.")
     return {"app_id": app_id, "client_secret": segredo,
             "redirect_uri": RETORNO_PERMITIDO, "valido_ate": valido_ate}
 
@@ -147,24 +147,24 @@ def buscar(codigo):
     except urllib.error.HTTPError as e:
         if e.code == 404:
             raise CodigoRecusado(
-                "A pagina da turma nao reconheceu esse codigo. Confira o codigo "
-                "dito na aula. Se a turma ja acabou, o caminho e conectar a sua "
+                "A pagina da aplicacao demo nao reconheceu esse codigo. Confira o codigo "
+                "dito na aula. Se a aplicacao demo ja acabou, o caminho e conectar a sua "
                 "propria aplicacao.")
         if e.code == 403:
             raise TurmaIndisponivel(
-                "A pagina da turma recusou a conexao (erro 403). " + DICA_DOMINIO)
+                "A pagina da aplicacao demo recusou a conexao (erro 403). " + DICA_DOMINIO)
         raise TurmaIndisponivel(
-            "A pagina da turma respondeu com erro %s. Tente de novo em instantes."
+            "A pagina da aplicacao demo respondeu com erro %s. Tente de novo em instantes."
             % e.code)
     except (urllib.error.URLError, OSError):
         raise TurmaIndisponivel(
-            "Nao consegui falar com a pagina da turma. " + DICA_DOMINIO)
+            "Nao consegui falar com a pagina da aplicacao demo. " + DICA_DOMINIO)
     if len(bruto) > LIMITE_RESPOSTA:
-        raise RespostaDaTurmaInvalida("A pagina da turma respondeu grande demais.")
+        raise RespostaDaTurmaInvalida("A pagina da aplicacao demo respondeu grande demais.")
     try:
         cfg = json.loads(bruto.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        raise RespostaDaTurmaInvalida("A pagina da turma respondeu fora do combinado.")
+        raise RespostaDaTurmaInvalida("A pagina da aplicacao demo respondeu fora do combinado.")
     return validar(cfg)
 
 
@@ -201,13 +201,13 @@ def rebuscar(destino=None):
     """Busca de novo com o codigo guardado. Nao grava nada."""
     atual = ler(destino)
     if not atual or not atual.get("codigo"):
-        raise TurmaIndisponivel("Nao ha codigo de turma guardado nesta pasta.")
+        raise TurmaIndisponivel("Nao ha codigo da aplicacao demo guardado nesta pasta.")
     return buscar(atual["codigo"])
 
 
 def _ler_codigo():
     if sys.stdin is not None and sys.stdin.isatty():
-        return input("Codigo da turma: ")
+        return input("Codigo da aplicacao demo: ")
     return (sys.stdin.readline() if sys.stdin is not None else "") or ""
 
 
@@ -233,7 +233,7 @@ def _main():
             RespostaDaTurmaInvalida, pasta.PastaSincronizada) as e:
         print("PARADO: %s" % e)
         return 1
-    print("App da turma ligado (configuracao em turma.json, conteudo nao mostrado).")
+    print("Aplicacao demo da imersao ligada (configuracao em turma.json, conteudo nao mostrado).")
     print("  vale ate: %s" % ddmm(r["valido_ate"]))
     if r.get("protegido") is False:
         print("  ATENCAO: nao foi possivel confirmar a restricao de leitura do")

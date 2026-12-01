@@ -137,8 +137,8 @@ secreta, **pare**: o pedido não precisa de nenhum deles.
 Enquanto espera, **dá para deixar pronto tudo o que não depende da aprovação**: a pasta, o
 `credenciais.txt` e a URL de retorno.
 
-**Na imersão, com o código da turma**, ela não precisa parar: conecta hoje pelo app da turma,
-emprestado por poucos dias, e troca para a própria quando sair (`app-da-turma.md`). Sem código,
+**Na imersão, com o código da aplicação demo**, ela não precisa parar: conecta hoje pela aplicação demo,
+emprestada por poucos dias, e troca para a própria quando sair (`app-da-turma.md`). Sem código,
 é esperar.
 
 ### Se o pedido foi recusado

@@ -25,26 +25,30 @@
 
 ## 1.9.0 — 1º de dezembro de 2026 (preparada, ainda não publicada)
 
-**Quem ainda não tem a aplicação própria conecta hoje pelo app da turma.**
+**Quem ainda não tem a aplicação própria conecta hoje pela aplicação demo da imersão.**
 
-- Na imersão, com o código dito na aula, `python3 turma.py entrar` liga uma aplicação
-  emprestada por poucos dias. Cada pessoa autoriza a própria conta, e o acesso fica só na pasta
-  dela. A chave fica no `turma.json`, que entra no `.gitignore` (inclusive no de quem já tinha).
+- Na imersão, com o código dito na aula, `python3 turma.py entrar` liga a aplicação demo,
+  emprestada por poucos dias. Cada pessoa autoriza a própria conta, uma só, e o acesso fica só na
+  pasta dela. A chave fica no `turma.json`, que entra no `.gitignore` (inclusive no de quem já tinha).
 - A aplicação própria sempre vence: quando ela sai, basta preencher o `credenciais.txt` e
   conectar de novo. Os campos das duas nunca se misturam.
 - O acesso fica amarrado à aplicação que o emitiu: trocar de aplicação não queima a renovação,
   o pacote pede para conectar de novo sem mandar nada ao Mercado Livre.
-- Recusa na renovação nunca é repetida. No app da turma, o pacote descobre se a turma acabou ou
+- Recusa na renovação nunca é repetida. Na aplicação demo, o pacote descobre se ela acabou, se foi
+  encerrada antes do prazo ou
   se a chave foi trocada, e diz o que fazer.
 - Renovação sem resposta (internet caiu no meio) fica registrada **antes** de a renovação sair,
   e a próxima execução não manda de novo: pede para conectar de novo. Vale também para o app
   próprio — antes, depois de uma queda, o pacote tentava de novo e podia gastar a conexão.
 - O arquivo da sessão de autorização nasce fechado, em vez de fechar depois de gravado.
-- No app da turma, a marca de renovação em andamento só vale confirmada no disco (sobrevive a
+- Na aplicação demo, a marca de renovação em andamento só vale confirmada no disco (sobrevive a
   queda de energia). A trava de renovação também passou a separar threads do mesmo processo.
-- No app da turma, pasta que não deixa travar a renovação faz o pacote parar com instrução. No
+- Na aplicação demo, pasta que não deixa travar a renovação faz o pacote parar com instrução. No
   app próprio continua como antes: segue e avisa.
-- `python3 meli.py check` mostra qual aplicação está em uso e, na da turma, até quando vale.
+- `python3 meli.py check` mostra qual aplicação está em uso e, na demo, até quando vale e como
+  trocar pela própria ("minha aplicação saiu").
+- No Cowork com lista de domínios, a falha para falar com a página da demo diz o que liberar:
+  `prometheus.sebemlabs.com.br`. O guia confere esse acesso antes de pedir o código.
 
 ## 1.8.6 — 24 de novembro de 2026
 

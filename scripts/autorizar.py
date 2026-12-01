@@ -172,7 +172,7 @@ def _conferir_sessao(sessao, cfg):
         if campo in sessao and str(sessao[campo]) != str(cfg[chave]):
             raise RetornoInvalido(
                 "A aplicacao mudou depois de gerar o link (por exemplo, trocou do "
-                "app da turma para a sua). Gere o link de novo: python3 autorizar.py"
+                "aplicacao demo para a sua). Gere o link de novo: python3 autorizar.py"
             )
 
 
@@ -214,7 +214,7 @@ def _main():
         da_turma = meli.origem_da_aplicacao()["origem"] == "turma"
         print("OK — URL de autorizacao gravada em %s (conteudo nao mostrado aqui)." % arq.name)
         if da_turma:
-            print("  aplicacao: da turma (temporaria)")
+            print("  aplicacao: demo da imersao (temporaria)")
         print("\nProximos passos:")
         print("  1. abra %s e copie a URL" % arq.name)
         print("  2. cole no navegador logado na conta ADMINISTRADORA e autorize")

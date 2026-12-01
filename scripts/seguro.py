@@ -269,8 +269,8 @@ class TravaIndisponivel(RuntimeError):
 
     def __init__(self, motivo):
         super().__init__(
-            "Nao deu para usar a trava de renovacao nesta pasta (%s). Com o app "
-            "da turma o pacote nao segue sem ela. Mova a pasta para Documentos, "
+            "Nao deu para usar a trava de renovacao nesta pasta (%s). Com a "
+            "aplicacao demo o pacote nao segue sem ela. Mova a pasta para Documentos, "
             "fora de pasta de rede ou de nuvem, e rode de novo." % motivo)
 
 

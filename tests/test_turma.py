@@ -339,7 +339,7 @@ def test_credenciais_pela_metade_com_turma_e_erro_que_explica(pasta_limpa):
     with pytest.raises(meli.CredenciaisIncompletas) as e:
         meli.carregar_env()
     texto = str(e.value)
-    assert "turma" in texto.lower() and "MELI_CLIENT_SECRET" in texto
+    assert "aplicacao demo" in texto.lower() and "MELI_CLIENT_SECRET" in texto
     assert SEGREDO not in texto
 
 
@@ -841,7 +841,7 @@ def test_check_na_turma_mostra_a_origem_e_a_validade_sem_a_chave(pasta_limpa, mo
     monkeypatch.setattr(sys, "argv", ["meli.py", "check"])
     assert meli._main() == 0
     saida = capsys.readouterr().out
-    assert "da turma" in saida and "20/12" in saida
+    assert "demo da imersao" in saida and "20/12" in saida
     assert SEGREDO not in saida
 
 

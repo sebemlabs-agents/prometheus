@@ -65,11 +65,11 @@ class TurmaEncerrada(CredenciaisIncompletas):
         except (TypeError, ValueError):
             antes_do_prazo = False
         if valido_ate and antes_do_prazo:
-            inicio = "A turma foi encerrada antes do prazo (o app valia ate %s)" % turma.ddmm(valido_ate)
+            inicio = "A aplicacao demo da imersao foi encerrada antes do prazo (valia ate %s)" % turma.ddmm(valido_ate)
         elif valido_ate:
-            inicio = "O app da turma acabou em %s" % turma.ddmm(valido_ate)
+            inicio = "A aplicacao demo da imersao acabou em %s" % turma.ddmm(valido_ate)
         else:
-            inicio = "O app da turma acabou"
+            inicio = "A aplicacao demo da imersao acabou"
         super().__init__(
             "%s. Para seguir, conecte a sua propria "
             "aplicacao: preencha MELI_APP_ID e MELI_CLIENT_SECRET no "
@@ -162,8 +162,8 @@ def carregar_env():
     if cfg["MELI_APP_ID"] or cfg["MELI_CLIENT_SECRET"]:
         raise CredenciaisIncompletas(
             "A sua aplicacao esta pela metade em %s (faltam: %s) e esta pasta "
-            "tambem tem o app da turma. Escolha um: para usar a sua aplicacao, "
-            "complete os campos; para usar o app da turma, deixe MELI_APP_ID e "
+            "tambem tem a aplicacao demo. Escolha uma: para usar a sua aplicacao, "
+            "complete os campos; para usar a aplicacao demo, deixe MELI_APP_ID e "
             "MELI_CLIENT_SECRET vazios." % (ENV_FILE.name, ", ".join(faltando))
         )
     if turma.vencido(t):
@@ -520,7 +520,7 @@ def exigir_trava_real(cfg):
     A origem e lida para escolher a trava e de novo dentro dela; se mudou de
     propria para turma no meio, a trava escolhida pode ter sido a opcional."""
     if cfg.get("_origem") == "turma" and not seguro.trava_em_uso(TOKENS_FILE):
-        raise seguro.TravaIndisponivel("a trava nao foi pega para o app da turma")
+        raise seguro.TravaIndisponivel("a trava nao foi pega para a aplicacao demo")
 
 
 def _explicar_recusa_da_turma(cfg):
@@ -542,7 +542,7 @@ def _explicar_recusa_da_turma(cfg):
     atual = turma.ler() or {}
     turma.gravar(nova, atual.get("codigo") or "")
     raise SemAutorizacao(
-        "O app da turma trocou de chave; ja guardei a nova. Conecte de novo: "
+        "A aplicacao demo trocou de chave; ja guardei a nova. Conecte de novo: "
         "python3 autorizar.py"
     )
 
@@ -623,13 +623,13 @@ def _main():
         s = situacao_credenciais()
         o = origem_da_aplicacao()
         if o["origem"] == "turma_encerrada":
-            print("%-22s da turma — ACABOU em %s" % ("aplicacao", turma.ddmm(o["valido_ate"])))
+            print("%-22s demo da imersao — ACABOU em %s" % ("aplicacao", turma.ddmm(o["valido_ate"])))
             print("%-22s conecte a sua propria aplicacao (o Claude te guia)" % "")
             return 1
         if o["origem"] == "turma":
             # A chave da turma nao aparece nunca: so a origem, a validade e a
             # URL de retorno, que nao e segredo.
-            print("%-22s da turma (vale ate %s)" % ("aplicacao", turma.ddmm(o["valido_ate"])))
+            print("%-22s demo da imersao (vale ate %s)" % ("aplicacao", turma.ddmm(o["valido_ate"])))
             print("%-22s %s" % ("MELI_REDIRECT_URI", o["redirect_uri"]))
             print("%-22s e emprestada: quando a sua aplicacao sair, diga ao Claude"
                   " \"minha aplicacao saiu\"" % "")
