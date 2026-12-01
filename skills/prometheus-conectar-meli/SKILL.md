@@ -167,7 +167,8 @@ Quando uma responder, **use o caminho absoluto dela em todos os comandos seguint
 
 #### 0.4 Criar a pasta no lugar certo
 
-Você escolhe o lugar, não ela. **Pergunte o nome da loja** (vira a URL de retorno) e crie:
+Você escolhe o lugar, não ela. **Pergunte o nome da loja** (vira a URL de retorno; na
+aplicação demo da imersão **não pergunte**, a URL de retorno já vem pronta) e crie:
 
 | Sistema | Pasta |
 |---|---|
@@ -215,6 +216,9 @@ Pergunte **o nome da loja** antes de rodar — ele vira a URL de retorno própri
 ```
 python3 pasta.py --nome "Loja do Fulano"
 ```
+
+**Na aplicação demo da imersão, não pergunte o nome da loja:** a URL de retorno é a da
+aplicação demo e já vem pronta. Rode só `python3 pasta.py`.
 
 Ele faz quatro coisas: **recusa a pasta se ela estiver dentro de Dropbox, iCloud, Google
 Drive ou OneDrive**, cria `credenciais.txt` se ainda não existir (nunca sobrescreve), instala
@@ -400,6 +404,11 @@ caso, é ela quem precisa pedir a atualização de vez em quando.
 **Se ela perguntar isso depois, em qualquer conversa** — "estou atualizado?", "como ligo a
 atualização automática?", "por que não chegou a correção?" —, é este mesmo comando. Rode você,
 não mande ela digitar.
+
+**No Cowork** o comando responde que não vê a configuração do Claude: é o normal, porque os
+comandos rodam numa área separada e o pacote veio pelo aplicativo. Não trate como erro: passe o
+caminho do botão que ele mostra (Configurações → Plugins → prometheus → "Sincronizar
+automaticamente") e peça para ela ligar.
 
 ### 9. Fechar com o recibo
 

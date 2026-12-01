@@ -23,6 +23,15 @@
 > 4. anotar a mudança aqui embaixo
 > 5. publicar pelo Cypher Guard
 
+## 1.9.1 — 1º de dezembro de 2026
+
+**Ajustes do primeiro teste da aplicação demo no Cowork.**
+
+- Na aplicação demo, o Claude não pergunta mais o nome da loja: a URL de retorno já vem pronta.
+- O guia deixa claro que quem aprova a aplicação própria é o Mercado Livre, não a Sebem Labs.
+- No Cowork, `python3 atualizacao.py` não diz mais "PARADO": explica que ali é normal não ver a
+  configuração do Claude e mostra o botão "Sincronizar automaticamente".
+
 ## 1.9.0 — 1º de dezembro de 2026 (preparada, ainda não publicada)
 
 **Quem ainda não tem a aplicação própria conecta hoje pela aplicação demo da imersão.**
