@@ -35,6 +35,12 @@ import seguro
 BASE = Path(__file__).resolve().parent
 TURMA_FILE = BASE / "turma.json"
 URL_TURMA = "https://prometheus.sebemlabs.com.br/api/turma"
+# No Cowork com lista de dominios, o bloqueio parece falha de rede comum: o
+# aviso diz qual endereco liberar, alem de conferir a internet.
+DICA_DOMINIO = (
+    "Se o Claude usa lista de dominios permitidos (Configuracoes -> Capabilities), "
+    "inclua prometheus.sebemlabs.com.br; em conta de empresa, quem libera e o "
+    "administrador. Senao, confira a internet e tente de novo.")
 
 # A URL de retorno do app da turma e a pagina de socorro da Sebem Labs, que ja
 # existe. Fixar o endereco aqui impede que uma resposta adulterada mande o
@@ -144,13 +150,15 @@ def buscar(codigo):
                 "A pagina da turma nao reconheceu esse codigo. Confira o codigo "
                 "dito na aula. Se a turma ja acabou, o caminho e conectar a sua "
                 "propria aplicacao.")
+        if e.code == 403:
+            raise TurmaIndisponivel(
+                "A pagina da turma recusou a conexao (erro 403). " + DICA_DOMINIO)
         raise TurmaIndisponivel(
             "A pagina da turma respondeu com erro %s. Tente de novo em instantes."
             % e.code)
     except (urllib.error.URLError, OSError):
         raise TurmaIndisponivel(
-            "Nao consegui falar com a pagina da turma. Confira a internet e tente "
-            "de novo.")
+            "Nao consegui falar com a pagina da turma. " + DICA_DOMINIO)
     if len(bruto) > LIMITE_RESPOSTA:
         raise RespostaDaTurmaInvalida("A pagina da turma respondeu grande demais.")
     try:

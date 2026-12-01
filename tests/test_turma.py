@@ -174,6 +174,22 @@ def test_falha_da_pagina_nao_e_confundida_com_codigo_errado(monkeypatch):
         turma.buscar("FALCAO-7342-RIO")
 
 
+def _abrir_sem_rede(req, timeout=None):
+    raise urllib.error.URLError(OSError("Tunnel connection failed: 403 Forbidden"))
+
+
+@pytest.mark.parametrize("abrir", [_abrir_sem_rede, _abrir_que_recusa(403)])
+def test_pagina_inalcancavel_ensina_o_dominio_a_liberar(abrir, monkeypatch):
+    # No Cowork com lista de dominios, o bloqueio aparece como falha de rede:
+    # a mensagem tem de dizer QUAL endereco liberar, nao so "confira a internet".
+    monkeypatch.setattr(turma.seguro, "abrir", abrir)
+    with pytest.raises(turma.TurmaIndisponivel) as e:
+        turma.buscar("FALCAO-7342-RIO")
+    texto = str(e.value).lower()
+    assert "prometheus.sebemlabs.com.br" in texto
+    assert "dominios permitidos" in texto
+
+
 @pytest.mark.parametrize("over", [
     {"estado": "encerrado"},
     {"client_secret": ""},
@@ -826,6 +842,17 @@ def test_check_na_turma_mostra_a_origem_e_a_validade_sem_a_chave(pasta_limpa, mo
     assert meli._main() == 0
     saida = capsys.readouterr().out
     assert "da turma" in saida and "20/12" in saida
+    assert SEGREDO not in saida
+
+
+def test_check_na_turma_lembra_como_trocar_pela_aplicacao_propria(pasta_limpa, monkeypatch, capsys):
+    _credenciais(pasta_limpa)
+    _turma_gravada(pasta_limpa, valido_ate="2026-12-20")
+    monkeypatch.setattr(turma, "_hoje", lambda: date(2026, 12, 3))
+    monkeypatch.setattr(sys, "argv", ["meli.py", "check"])
+    assert meli._main() == 0
+    saida = capsys.readouterr().out
+    assert "minha aplicacao saiu" in saida.lower()
     assert SEGREDO not in saida
 
 

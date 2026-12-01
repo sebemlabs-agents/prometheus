@@ -451,4 +451,4 @@ offline. Sem isso ela vai ter que refazer a autorização a cada poucas horas, e
 | "reconectar", erro 401 ou 403, `invalid_grant` | etapa 5 de novo (e a 4, se o Secret mudou) |
 | "quero ver um dado cru da API" | `python3 meli.py get /algum/path` |
 | "tenho o código da turma", "não consegui criar a aplicação" (na imersão) | `references/app-da-turma.md` |
-| "minha aplicação saiu" (vindo do app da turma) | `references/app-da-turma.md`, "Quando a aplicação própria sair" |
+| "minha aplicação saiu", "o Mercado Livre aprovou", "meu app foi aprovado", "recebi o e-mail de aprovação" (vindo do app da turma) | `references/app-da-turma.md`, "Quando a aplicação própria sair" |

@@ -22,12 +22,26 @@ pasta, e **nunca aparece no chat**.
 O app da turma tem data para acabar (o pacote mostra). **No mesmo dia, a pessoa manda o pedido
 da aplicação própria** (`devcenter.md`, "Quem nunca criou aplicação"), se ainda não mandou.
 Quando a própria sair, ela troca em dois minutos (seção abaixo) e não perde nada do que construiu.
+Deixe a frase combinada: **quando o Mercado Livre aprovar, ela diz "minha aplicação saiu"** e você
+conduz a troca. O `meli.py check` repete esse lembrete enquanto a pasta estiver no app da turma.
 
 ## Passo a passo
 
 1. **Pasta preparada** (etapa 1 da skill), como sempre. No `credenciais.txt`, `MELI_APP_ID` e
    `MELI_CLIENT_SECRET` **ficam vazios**.
-2. **Entrar na turma.** Peça o código (ele pode digitar no chat: o código não é a chave). Rode,
+2. **Conferir o acesso à página da turma.** O pacote fala com `prometheus.sebemlabs.com.br`
+   para buscar o app (o Mercado Livre já foi conferido na etapa 2 da skill):
+
+   ```
+   python3 -c "import http.client as h; c=h.HTTPSConnection('prometheus.sebemlabs.com.br',timeout=15); c.request('GET','/'); print('ok', c.getresponse().status)"
+   ```
+
+   **Qualquer `ok` serve.** Não deu `ok`: leia a mensagem com a mesma tabela da etapa 2 da
+   skill. Se ela diz que o domínio não é permitido, ou se o Mercado Livre passou mas aqui falha
+   de rede, o caminho é **Configurações → Capabilities → domínios permitidos → incluir
+   `prometheus.sebemlabs.com.br`** (em conta de empresa, quem libera é o administrador). A página
+   "Deu certo" abre no navegador dela e não precisa disso.
+3. **Entrar na turma.** Peça o código (ele pode digitar no chat: o código não é a chave). Rode,
    trocando `CODIGO` pelo que ele disse:
 
    Mac:
@@ -41,13 +55,17 @@ Quando a própria sair, ela troca em dois minutos (seção abaixo) e não perde 
    O código vai pela entrada, nunca como argumento do `turma.py`: o script recusa código na
    linha de comando. Deve responder `App da turma ligado` e `vale ate DD/MM`. **Nunca abra nem
    mostre o `turma.json`.**
-3. **Conferir:** `python3 meli.py check` mostra `aplicacao  da turma (vale ate DD/MM)`.
-4. **Conectar a conta:** etapa 5 da skill, igual, com uma diferença boa: depois de autorizar,
+4. **Conferir:** `python3 meli.py check` mostra `aplicacao  da turma (vale ate DD/MM)`.
+5. **Conectar a conta:** etapa 5 da skill, igual, com uma diferença boa: depois de autorizar,
    abre uma página da Sebem Labs escrita **"Deu certo"**, com botão **Copiar**. Ele copia, cola
    no `RETORNO.txt`, salva e avisa. Não há página de erro neste caminho.
-5. **Provar a renovação:** `python3 meli.py renovar` deve responder `renovacao funcionou`.
+6. **Provar a renovação:** `python3 meli.py renovar` deve responder `renovacao funcionou`.
 
 ## Quando a aplicação própria sair
+
+Vale para "minha aplicação saiu", "o Mercado Livre aprovou", "meu app foi aprovado", "recebi o
+e-mail de aprovação" ou a pessoa chegar com App ID e chave na mão. Antes, confirme no DevCenter
+(ou no e-mail) que a aplicação está **aprovada**: em análise, ela continua no app da turma.
 
 1. Ele preenche `MELI_APP_ID` e `MELI_CLIENT_SECRET` no `credenciais.txt` (a URL de retorno
    cadastrada no DevCenter tem de ser a do arquivo, como sempre).
@@ -69,7 +87,8 @@ aprovação: não existe outro app emprestado.
 |---|---|---|
 | `A pagina da turma nao reconheceu esse codigo` | código errado, ou a turma já acabou | confira o código dito na aula. Se a turma acabou, é a aplicação própria |
 | `Esse codigo nao tem o formato do codigo da turma` | erro de digitação | peça o código de novo |
-| `Nao consegui falar com a pagina da turma` | internet, ou a página fora do ar | tente de novo em instantes |
+| `Nao consegui falar com a pagina da turma` | domínio não liberado no Claude, internet, ou a página fora do ar | se usa lista de domínios, inclua `prometheus.sebemlabs.com.br` (passo 2); senão, tente de novo em instantes |
+| `A pagina da turma recusou a conexao (erro 403)` | quase sempre o domínio não liberado no Claude | passo 2 |
 | `A sua aplicacao esta pela metade ... e esta pasta tambem tem o app da turma` | preencheu só parte do `credenciais.txt` | escolha um: completar a própria, ou esvaziar `MELI_APP_ID` e `MELI_CLIENT_SECRET` |
 | `A conexao desta pasta foi feita com outra aplicacao` | trocou de aplicação (turma ↔ própria) | `python3 autorizar.py` e a etapa 5. Nada foi enviado ao Mercado Livre |
 | `A aplicacao mudou depois de gerar o link` | trocou de aplicação entre gerar o link e colar o retorno | gere o link de novo: `python3 autorizar.py` |

@@ -631,6 +631,8 @@ def _main():
             # URL de retorno, que nao e segredo.
             print("%-22s da turma (vale ate %s)" % ("aplicacao", turma.ddmm(o["valido_ate"])))
             print("%-22s %s" % ("MELI_REDIRECT_URI", o["redirect_uri"]))
+            print("%-22s e emprestada: quando a sua aplicacao sair, diga ao Claude"
+                  " \"minha aplicacao saiu\"" % "")
         else:
             if not s["arquivo_existe"]:
                 print("NAO ENCONTRADO: %s" % s["arquivo"])
