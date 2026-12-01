@@ -23,6 +23,24 @@
 > 4. anotar a mudança aqui embaixo
 > 5. publicar pelo Cypher Guard
 
+## 1.10.0 — 1º de dezembro de 2026
+
+**Com a aplicação demo da imersão, o Claude ensina a ligar o n8n.**
+
+- Antes, ao ouvir "me ajuda a conectar com o n8n", o Claude respondia que não dava, porque a chave
+  não pode sair da pasta. Agora ele leva a pessoa à página `prometheus.sebemlabs.com.br/n8n`: ela
+  digita o código da turma e copia campo a campo para a credencial OAuth2 API do n8n (PKCE,
+  Authentication em Body, endereço de retorno da nuvem do n8n).
+- A chave continua fora do chat: a pessoa copia da página direto para o n8n, e o Claude não abre o
+  `turma.json` nem faz outra cópia. Quem preenche a credencial é a pessoa; o MCP do n8n não cria
+  credencial. Se a chave aparecer no chat, o Claude pede para avisar a Sebem Labs, sem reenviar.
+- Antes de falar da página, o Claude confere qual aplicação a pasta usa. Aplicação própria, erro ou
+  dúvida: a página não entra.
+- O guia avisa que o histórico do n8n guarda dados pessoais, que a demo acaba em 15/12 (a troca
+  da chave pode interromper as conexões) e que usar a mesma conta na pasta e no n8n ao mesmo tempo
+  ainda está em teste.
+- Com a aplicação própria, nada muda: a página do n8n é só da demo.
+
 ## 1.9.1 — 1º de dezembro de 2026
 
 **Ajustes do primeiro teste da aplicação demo no Cowork.**
