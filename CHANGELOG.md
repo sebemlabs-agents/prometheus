@@ -23,6 +23,15 @@
 > 4. anotar a mudança aqui embaixo
 > 5. publicar pelo Cypher Guard
 
+## 1.10.1 — 2 de dezembro de 2026
+
+**Correção: a 1.10.0 não instalava.**
+
+- A descrição da skill `prometheus-conectar-meli` passou de 1024 caracteres (tinha 1054) e o Claude
+  recusava o pacote inteiro ao subir. O texto foi encurtado para 930, com as mesmas frases que fazem a
+  skill ser chamada.
+- O teste de cabeçalhos agora barra qualquer descrição acima de 1024, para isso não voltar.
+
 ## 1.10.0 — 1º de dezembro de 2026
 
 **Com a aplicação demo da imersão, o Claude ensina a ligar o n8n.**
