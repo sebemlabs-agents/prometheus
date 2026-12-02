@@ -25,3 +25,8 @@ def test_cabecalho_da_skill_pode_ser_lido_como_yaml(skill):
     assert isinstance(descricao, str) and descricao.strip(), (
         "description precisa ser uma string não vazia"
     )
+    # O Claude recusa o pacote inteiro se uma descrição passar de 1024 caracteres
+    # (aconteceu na 1.10.0 com prometheus-conectar-meli).
+    assert len(descricao) <= 1024, (
+        f"description tem {len(descricao)} caracteres; o limite do Claude é 1024"
+    )
